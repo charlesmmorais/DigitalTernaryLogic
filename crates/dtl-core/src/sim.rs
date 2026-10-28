@@ -131,6 +131,31 @@ pub struct Simulator {
 }
 
 impl Simulator {
+    /// A simulation of an empty chip (no pins, no subchips).
+    pub fn empty() -> Simulator {
+        Simulator {
+            chips: vec![SimChip {
+                chip_type: ChipType::Custom,
+                id: -1,
+                inputs: Vec::new(),
+                outputs: Vec::new(),
+                subchips: Vec::new(),
+                internal: Vec::new(),
+                num_connected_inputs: 0,
+                num_inputs_ready: 0,
+            }],
+            pins: Vec::new(),
+            root: 0,
+            frame: 0,
+            steps_per_clock_transition: 250,
+            needs_order_pass: true,
+            can_reorder: false,
+            rng: Rng(0x853c_49e6_748f_ea9b),
+            keys_held: [false; 128],
+            notes: Vec::new(),
+        }
+    }
+
     /// Builds a simulation of `desc`. The seed fixes every random choice
     /// (race outcomes, initial RAM contents), so equal seeds give equal runs.
     pub fn build(desc: &ChipDescription, library: &ChipLibrary, seed: u64) -> Result<Simulator, BuildError> {

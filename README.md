@@ -1,0 +1,61 @@
+# Digital Ternary Logic
+
+A balanced-ternary port of Sebastian Lague's
+[Digital Logic Sim](https://github.com/SebLague/Digital-Logic-Sim), written in
+Rust with [egui](https://github.com/emilk/egui).
+
+Every wire carries trits instead of bits: **-1, 0 or +1** (plus "disconnected").
+You build everything from five primitive gates and save your own chips, the
+same way as in the original.
+
+| Gate | Function |
+| --- | --- |
+| MIN | trit-wise minimum (ternary AND) |
+| MAX | trit-wise maximum (ternary OR) |
+| NEG | standard inverter: x → -x |
+| PTI | positive threshold inverter: +1 → -1, otherwise +1 |
+| NTI | negative threshold inverter: -1 → +1, otherwise -1 |
+
+Widths are 1, 3 and 6 trits (the counterparts of 1, 4 and 8 bits). `+1` plays
+the role of binary "high": enable, write, reset and clock inputs act on `+1`.
+Clocks and keys alternate between `+1` and `-1`.
+
+## Run
+
+```bash
+cargo run --release -p dtl-app
+```
+
+Projects are stored in `%APPDATA%/DigitalTernaryLogic/Projects` (Windows) or
+`~/.local/share/DigitalTernaryLogic/Projects`.
+
+## Controls
+
+| Action | How |
+| --- | --- |
+| Place a chip | click it in the bottom bar, then click the canvas (Shift keeps placing) |
+| Wire | click a pin, click to add bends, click the target pin (Shift: straight) |
+| Branch a wire | click an existing wire |
+| Toggle an input | click it (Shift+click goes backwards: +1 → 0 → -1) |
+| Select / move | click or drag a box; drag to move (Ctrl snaps to the grid) |
+| Delete | Delete / Backspace, or right-click → Delete |
+| Undo / redo | Ctrl+Z / Ctrl+Y |
+| Duplicate | Ctrl+D |
+| Save chip | Ctrl+S |
+| Pan / zoom | middle or right drag / mouse wheel |
+| Menu | Esc or the MENU button |
+
+## Workspace
+
+| Crate | Purpose |
+| --- | --- |
+| `crates/dtl-core` | Engine: trits, simulator, built-in chips, file format, projects |
+| `crates/dtl-app` | The editor (eframe/egui) |
+
+Development self-check: `DTL_DEMO=1 DTL_SCREENSHOT=shot.bmp cargo run -p dtl-app`
+opens a sample circuit, saves a screenshot and exits.
+
+## License
+
+MIT. Based on Digital Logic Sim, Copyright (c) 2025 Sebastian Lague
+(see `LICENSE-DLS`).
