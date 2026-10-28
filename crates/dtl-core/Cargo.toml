@@ -1,0 +1,13 @@
+[package]
+name = "dtl-core"
+description = "Balanced-ternary logic simulation engine for Digital Ternary Logic"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

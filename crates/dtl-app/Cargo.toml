@@ -1,0 +1,16 @@
+[package]
+name = "dtl-app"
+description = "Digital Ternary Logic: editor and simulator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "digital-ternary-logic"
+path = "src/main.rs"
+
+[dependencies]
+dtl-core.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+members = ["crates/dtl-core", "crates/dtl-app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/charlesmmorais/DigitalTernaryLogic"
+
+[workspace.dependencies]
+dtl-core = { path = "crates/dtl-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
