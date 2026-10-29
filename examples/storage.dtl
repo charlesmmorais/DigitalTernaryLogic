@@ -1,0 +1,68 @@
+# Storage built only from MIN, MAX, NEG, PTI and NTI.
+#
+# Control inputs (EN, LOAD) count as "on" only at +1.
+# Building blocks used below:
+#   NEG(PTI(x)) is +1 when x = +1, else -1   ("x is on")
+#   PTI(x)      is -1 when x = +1, else +1   ("x is off")
+#   MAX(MIN(on, a), MIN(off, b)) picks a when on, b when off (a 2-way mux).
+#
+# Clocking: a ternary clock gives two non-overlapping phases in one trit.
+#   CLK = -1  master latches open (they take D)
+#   CLK =  0  every latch closed
+#   CLK = +1  slave latches open (outputs change)
+# The clock must pass through 0 between -1 and +1, as the CLOCK chip does
+# (+1, 0, -1, 0, ...). Then no output changes while an input is being taken.
+
+# Level-sensitive latch: Q follows D while EN = +1 and holds it otherwise.
+# MIN(D, q) is the consensus term: it keeps Q steady at the moment EN turns
+# off, while the hold path is still catching up.
+chip D_LATCH
+  colour 8a6fd1
+  in  D, EN
+  out Q
+  q = MAX(MAX(MIN(NEG(PTI(EN)), D), MIN(PTI(EN), q)), MIN(D, q))
+  Q = q
+end
+
+# Edge-triggered flip-flop (master-slave): Q takes the value D had while
+# CLK was -1, when CLK reaches +1, and keeps it until the next cycle.
+chip D_FLIPFLOP
+  colour 6f5bc4
+  in  D, CLK
+  out Q
+  master = D_LATCH(D, NTI(CLK))   # open while CLK = -1
+  slave  = D_LATCH(master, CLK)   # open while CLK = +1
+  Q = slave
+end
+
+# One-trit register: each clock cycle, Q <- D if LOAD = +1, else Q keeps.
+chip REG1
+  colour 5a4fb0
+  in  D, LOAD, CLK
+  out Q
+  ff = D_FLIPFLOP(MAX(MIN(NEG(PTI(LOAD)), D), MIN(PTI(LOAD), ff)), CLK)
+  Q = ff
+end
+
+# Three-trit register (a "nibble" register).
+chip REG3
+  colour 4b4fa8
+  in  D:3, LOAD, CLK
+  out Q:3
+  d  = 3-1TRIT(D)
+  r2 = REG1(d."OUT 2", LOAD, CLK)
+  r1 = REG1(d."OUT 1", LOAD, CLK)
+  r0 = REG1(d."OUT 0", LOAD, CLK)
+  Q = 1-3TRIT(r2, r1, r0)
+end
+
+# Six-trit register (a "tryte" register): two REG3s.
+chip REG6
+  colour 3d4a99
+  in  D:6, LOAD, CLK
+  out Q:6
+  halves = 6-3TRIT(D)
+  hi = REG3(halves."OUT 1", LOAD, CLK)
+  lo = REG3(halves."OUT 0", LOAD, CLK)
+  Q = 3-6TRIT(hi, lo)
+end

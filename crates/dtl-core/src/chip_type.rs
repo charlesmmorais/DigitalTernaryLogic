@@ -24,7 +24,8 @@ pub enum ChipType {
     Nti,
     /// Passes its input when ENABLE is `+1`, otherwise disconnects.
     TriStateBuffer,
-    /// Alternates `+1` / `-1` at the project's clock speed.
+    /// Cycles `+1`, `0`, `-1`, `0` at the project's clock speed: two
+    /// non-overlapping phases (-1 and +1) separated by 0.
     Clock,
     /// Emits `+1` for a set number of steps after its input becomes `+1`.
     Pulse,

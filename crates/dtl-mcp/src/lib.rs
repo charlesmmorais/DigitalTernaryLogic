@@ -625,6 +625,20 @@ fn example_arithmetic() -> String {
     EXAMPLE.to_string()
 }
 
+/// Tested storage chips: latch, edge-triggered flip-flop and 1/3/6-trit
+/// registers, with the ternary two-phase clocking they rely on.
+#[resource("dtl://examples/storage", mime_type = "text/plain")]
+fn example_storage() -> String {
+    include_str!("../../../examples/storage.dtl").to_string()
+}
+
+/// Specification of T27, a small front-panel computer (3-trit data, 27
+/// words): instruction set, execution, panel, build plan and test programs.
+#[resource("dtl://docs/t27", mime_type = "text/markdown")]
+fn t27_spec() -> String {
+    include_str!("../../../docs/T27.md").to_string()
+}
+
 /// Guides the model through designing, verifying and saving a ternary chip.
 ///
 /// # Arguments
@@ -650,7 +664,8 @@ pub fn builder(ws: Workspace) -> ServerBuilder {
         .instructions(
             "Design balanced-ternary (-1, 0, +1) logic circuits for the Digital Ternary Logic simulator. \
              Read dtl://docs/format first. Workflow: list_chips -> write .dtl -> check_circuit -> \
-             truth_table / test_circuit -> save_circuit.",
+             truth_table / test_circuit -> save_circuit. Storage chips: dtl://examples/storage. \
+             For the T27 computer project, follow dtl://docs/t27.",
         )
         .state(ws)
         .tool::<list_chips>()
@@ -664,6 +679,8 @@ pub fn builder(ws: Workspace) -> ServerBuilder {
         .tool::<create_project>()
         .resource::<format_reference>()
         .resource::<example_arithmetic>()
+        .resource::<example_storage>()
+        .resource::<t27_spec>()
         .prompt::<design_chip>()
 }
 

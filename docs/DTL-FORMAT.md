@@ -157,7 +157,7 @@ trit. Aliases in parentheses.
 | `MIN`, `MAX` | `A`, `B` | `OUT` | |
 | `NEG`, `PTI`, `NTI` | `IN` | `OUT` | |
 | `"3-STATE BUFFER"` (`TRISTATE`) | `IN`, `ENABLE` | `OUT` | passes IN when ENABLE = +1, else disconnected |
-| `CLOCK` | — | `CLK` | +1 / -1, speed set in the app |
+| `CLOCK` | — | `CLK` | cycles +1, 0, -1, 0 (speed set in the app): two non-overlapping phases, see `examples/storage.dtl` |
 | `PULSE` | `IN` | `PULSE` | +1 for `width` steps after IN becomes +1, else -1 |
 | `KEY` | — | `OUT` | +1 while the key is held, else -1 |
 | `BUTTON` | — | `OUT` | +1 while the mouse holds it down, else -1; shown on the chip's face. Stays -1 in `truth_table` / `test_circuit`: test with an input pin instead |

@@ -359,7 +359,7 @@ fn clock_alternates() {
         sim.step();
         seen.push(read(&sim, out));
     }
-    assert_eq!(seen, [1, -1, -1, 1, 1, -1]);
+    assert_eq!(seen, [1, 0, 0, -1, -1, 0]);
 }
 
 #[test]

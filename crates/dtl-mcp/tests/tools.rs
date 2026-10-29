@@ -65,6 +65,8 @@ async fn advertises_tools_resources_and_prompt() {
     );
     let resources = c.list_resources().await.unwrap().resources;
     assert!(resources.iter().any(|r| r.uri == "dtl://docs/format"));
+    assert!(resources.iter().any(|r| r.uri == "dtl://docs/t27"));
+    assert!(resources.iter().any(|r| r.uri == "dtl://examples/storage"));
     let prompts = c.list_prompts().await.unwrap().prompts;
     assert!(prompts.iter().any(|p| p.name == "design_chip"));
 }

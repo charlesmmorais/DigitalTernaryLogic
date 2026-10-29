@@ -705,9 +705,15 @@ impl Simulator {
             ChipType::Pti => self.set_output(chip, 0, gate::pti(a).masked(1)),
             ChipType::Nti => self.set_output(chip, 0, gate::nti(a).masked(1)),
             ChipType::Clock => {
+                // Two non-overlapping phases in one trit: +1, 0, -1, 0, ...
+                // (0 separates the -1 and +1 phases; a stopped clock is -1).
                 let n = self.steps_per_clock_transition as u64;
-                let high = n != 0 && (self.frame / n).is_multiple_of(2);
-                self.set_output(chip, 0, PinState::single(if high { Trit::Pos } else { Trit::Neg }));
+                let t = match (n != 0).then(|| (self.frame / n) % 4) {
+                    Some(0) => Trit::Pos,
+                    Some(2) | None => Trit::Neg,
+                    _ => Trit::Zero,
+                };
+                self.set_output(chip, 0, PinState::single(t));
             }
             ChipType::Pulse => self.process_pulse(chip, a),
             ChipType::TriStateBuffer => {

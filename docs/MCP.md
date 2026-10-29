@@ -55,6 +55,8 @@ folder the app uses).
 | --- | --- |
 | `dtl://docs/format` | The [format reference](DTL-FORMAT.md) |
 | `dtl://examples/arithmetic` | A ternary full adder built from the five gates |
+| `dtl://examples/storage` | Tested latch, flip-flop and registers |
+| `dtl://docs/t27` | Spec and build plan of the T27 computer |
 
 The prompt `design_chip(goal)` walks the model through the workflow:
 read the reference → list chips → write → check → test → save.
