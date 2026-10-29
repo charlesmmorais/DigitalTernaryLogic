@@ -147,6 +147,20 @@ Several wires may drive the same input (use `wire`). Normally only one should
 be connected at a time, through `3-STATE BUFFER`s; real conflicts resolve at
 random to MIN or MAX each step.
 
+### Memory and clocks
+
+- **Start-up:** a feedback loop (latch, flip-flop, register) starts at 0
+  before anything is stored. Use `IS_POS(q)` instead of `q` where 0 must
+  count as "off".
+- **Latches are transparent:** while a latch is open (its enable at +1, or
+  the clock at -1 for the master of a flip-flop) it follows its input, so
+  if the input changes several times, the last value is the one kept.
+- **Two-phase clock:** registers take their inputs while `CLK` is -1 and
+  change their outputs when it reaches +1; `CLK` = 0 closes every latch.
+  `examples/storage.dtl` shows the pattern. To test a clocked chip, call
+  `test_circuit` with `clock` set to its clock input: each case is then one
+  full cycle.
+
 ## 5. Built-in chips
 
 Inputs and outputs in pin order. `:3`/`:6` give the width; other pins are 1

@@ -380,14 +380,21 @@ pub struct TestReport {
 /// balanced integers; inputs not given keep their previous value. The report
 /// lists every failure, then up to 20 passing cases.
 ///
+/// With `clock` set to the name of the clock input, each case is one whole
+/// clock cycle: its inputs are applied, the clock goes -1, 0, +1, 0 (inputs
+/// are taken during -1, outputs change at +1) and `expect` is checked at the
+/// end of the cycle. Do not give the clock in `inputs` then.
+///
 /// # Arguments
 /// * `cases` - Inputs to apply and outputs to expect, in order.
+/// * `clock` - Optional clock input: each case becomes one full clock cycle.
 /// * `source` - Optional `.dtl` text to compile first (not saved).
 /// * `chip` - Chip to test; defaults to the last chip of `source`.
 /// * `project` - Project whose chips may be used; omit for the default.
 #[tool(read_only, idempotent, open_world = false)]
 pub async fn test_circuit(
     cases: Vec<TestCase>,
+    clock: Option<String>,
     source: Option<String>,
     chip: Option<String>,
     project: Option<String>,
@@ -402,7 +409,26 @@ pub async fn test_circuit(
     sim.steps_per_clock_transition = 0;
 
     let find = |pins: &[PinDescription], name: &str| pins.iter().position(|p| p.name.eq_ignore_ascii_case(name));
+    let clock_pin = match clock.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
+        Some(name) => match find(&c.input_pins, name) {
+            Some(i) if c.input_pins.get(i).is_some_and(|p| p.trit_count.get() == 1) => Some(i),
+            Some(_) => return Err(ToolError::user(format!("clock '{name}' must be a 1-trit input"))),
+            None => {
+                return Err(ToolError::user(format!(
+                    "{} has no input '{name}' to use as the clock",
+                    c.name
+                )));
+            }
+        },
+        None => None,
+    };
     let mut current = vec![0i32; c.input_pins.len()];
+    if let Some(ci) = clock_pin
+        && let Some(slot) = current.get_mut(ci)
+    {
+        // Start between cycles, with every latch closed.
+        *slot = 0;
+    }
     let (mut passed, mut failed) = (0, 0);
     let (mut bad, mut good) = (Vec::new(), Vec::new());
     for (index, case) in cases.iter().enumerate() {
@@ -413,6 +439,11 @@ pub async fn test_circuit(
                     c.name
                 )));
             };
+            if Some(i) == clock_pin {
+                return Err(ToolError::user(format!(
+                    "case {index}: '{name}' is the clock; with `clock` set, each case already runs a full cycle"
+                )));
+            }
             let width = c.input_pins.get(i).map_or(1, |p| p.trit_count.get());
             let half = (3i32.pow(width) - 1) / 2;
             if value.abs() > half {
@@ -432,7 +463,22 @@ pub async fn test_circuit(
                 )));
             }
         }
-        let (outs, settled) = analysis::evaluate(&mut sim, &c, &current);
+        let (outs, settled) = match clock_pin {
+            None => analysis::evaluate(&mut sim, &c, &current),
+            Some(ci) => {
+                let mut all_settled = true;
+                let mut last = Vec::new();
+                for phase in [-1, 0, 1, 0] {
+                    if let Some(slot) = current.get_mut(ci) {
+                        *slot = phase;
+                    }
+                    let (outs, settled) = analysis::evaluate(&mut sim, &c, &current);
+                    all_settled &= settled;
+                    last = outs;
+                }
+                (last, all_settled)
+            }
+        };
         let mut outputs = BTreeMap::new();
         let mut mismatches = Vec::new();
         for (p, s) in c.output_pins.iter().zip(&outs) {

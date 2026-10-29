@@ -297,3 +297,43 @@ async fn verify_checks_every_combination() {
     assert_eq!(r.is_error, Some(true));
     assert!(text(&r).contains("unknown pin 'Q'"), "{}", text(&r));
 }
+
+#[tokio::test]
+async fn clock_option_runs_one_cycle_per_case() {
+    let (c, _) = client("clock");
+    let storage = include_str!("../../../examples/storage.dtl");
+    let cases = json!([
+        { "inputs": { "D": 1, "LOAD": 1 }, "expect": { "Q": 1 } },
+        { "inputs": { "D": -1, "LOAD": -1 }, "expect": { "Q": 1 } },
+        { "inputs": { "D": -1, "LOAD": 0 }, "expect": { "Q": 1 } },
+        { "inputs": { "D": 0, "LOAD": 1 }, "expect": { "Q": 0 } },
+        { "inputs": { "D": -1 }, "expect": { "Q": -1 } }
+    ]);
+    let r = call(
+        &c,
+        "test_circuit",
+        json!({ "source": storage, "chip": "REG1", "clock": "CLK", "cases": cases }),
+    )
+    .await;
+    assert_eq!(r.is_error, None, "{}", text(&r));
+    let s = structured(&r);
+    assert_eq!(s["passed"], 5, "{s}");
+
+    // The clock is driven by the tool, not by the cases.
+    let r = call(
+        &c,
+        "test_circuit",
+        json!({ "source": storage, "chip": "REG1", "clock": "CLK", "cases": [ { "inputs": { "CLK": 1 } } ] }),
+    )
+    .await;
+    assert_eq!(r.is_error, Some(true));
+    assert!(text(&r).contains("is the clock"), "{}", text(&r));
+
+    let r = call(
+        &c,
+        "test_circuit",
+        json!({ "source": storage, "chip": "REG1", "clock": "TICK", "cases": [ {} ] }),
+    )
+    .await;
+    assert_eq!(r.is_error, Some(true));
+}
