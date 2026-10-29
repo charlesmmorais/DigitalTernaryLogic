@@ -1,0 +1,24 @@
+[package]
+name = "dtl-mcp"
+description = "MCP server that lets AI models design, test and save Digital Ternary Logic circuits"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "dtl-mcp"
+path = "src/main.rs"
+
+[dependencies]
+dtl-core.workspace = true
+flymcprust = { version = "0.1.1", features = ["stdio", "logging"] }
+schemars = "1"
+serde = { workspace = true, features = ["derive"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+flymcprust = { version = "0.1.1", features = ["test-client"] }
+serde_json.workspace = true

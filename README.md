@@ -51,6 +51,17 @@ cargo run -p dtl-cli -- table examples/arithmetic.dtl FULL_ADD
 
 Full reference, written to be handed to an AI: [docs/DTL-FORMAT.md](docs/DTL-FORMAT.md).
 
+## MCP server
+
+`dtl-mcp` lets an AI model (Claude Code, Claude Desktop or any MCP client)
+design circuits, check them, run truth tables and test cases, and save them
+into a project. See [docs/MCP.md](docs/MCP.md) for setup.
+
+```bash
+cargo build --release -p dtl-mcp
+claude mcp add digital-ternary-logic -- <path>/target/release/dtl-mcp --project MyProject
+```
+
 ## Controls
 
 | Action | How |
@@ -74,6 +85,7 @@ Full reference, written to be handed to an AI: [docs/DTL-FORMAT.md](docs/DTL-FOR
 | `crates/dtl-core` | Engine: trits, simulator, built-in chips, file format, projects |
 | `crates/dtl-app` | The editor (eframe/egui) |
 | `crates/dtl-cli` | `dtl`: check, simulate, import and export `.dtl` files |
+| `crates/dtl-mcp` | MCP server (FlyMCPRust) for AI models |
 
 Development self-check: `DTL_DEMO=1 DTL_SCREENSHOT=shot.bmp cargo run -p dtl-app`
 opens a sample circuit, saves a screenshot and exits.

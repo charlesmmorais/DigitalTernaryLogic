@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/dtl-core", "crates/dtl-app", "crates/dtl-cli"]
+members = ["crates/dtl-core", "crates/dtl-app", "crates/dtl-cli", "crates/dtl-mcp"]
 
 [workspace.package]
 version = "0.1.0"
