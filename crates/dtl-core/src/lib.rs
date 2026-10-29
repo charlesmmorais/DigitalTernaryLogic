@@ -9,6 +9,7 @@
 //! - [`project`]: projects on disk.
 //! - [`netlist`]: the `.dtl` text format.
 //! - [`analysis`]: truth tables and test runs.
+//! - [`verify`]: checking a chip against a rule for every input.
 #![warn(missing_docs)]
 
 pub mod analysis;
@@ -20,6 +21,7 @@ pub mod netlist;
 pub mod project;
 pub mod sim;
 pub mod trit;
+pub mod verify;
 
 pub use chip_type::ChipType;
 pub use description::*;

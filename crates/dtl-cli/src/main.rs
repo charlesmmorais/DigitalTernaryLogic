@@ -18,6 +18,8 @@ USAGE:
   dtl check  <file.dtl>... [-p <project>]   Validate files; print each chip's pins
   dtl table  <file.dtl> [CHIP] [-p <project>]
                                              Print the truth table of CHIP (default: last chip)
+  dtl verify <file.dtl> CHIP 'RULE' [-p <project>]
+                                             Check RULE (e.g. 'Y == -X') for every input combination
   dtl chips  [-p <project>]                 List the chips you can use, with their pins
   dtl import <file.dtl>... -p <project>     Compile and save the chips into a project
   dtl export <CHIP> -p <project>            Print a project chip as .dtl text
@@ -165,6 +167,31 @@ fn run(raw: &[String]) -> Result<(), String> {
                 println!("note: some rows did not settle (the chip may oscillate or depend on a clock)");
             }
             Ok(())
+        }
+        "verify" => {
+            let (Some(file), Some(name), Some(rule)) =
+                (args.positional.first(), args.positional.get(1), args.positional.get(2))
+            else {
+                return Err("usage: dtl verify <file.dtl> CHIP \"RULE\"".into());
+            };
+            let mut lib = library(&args)?;
+            compile_files(std::slice::from_ref(file), &mut lib).map_err(|()| "verify failed".to_string())?;
+            let chip = lib.get(name).cloned().ok_or(format!("no chip named {name}"))?;
+            let r = dtl_core::verify::verify(&chip, &lib, rule, 20).map_err(|e| e.to_string())?;
+            println!("{}: {} of {} combinations pass", chip.name, r.passed, r.combinations);
+            for f in &r.failures {
+                let values: Vec<String> = f
+                    .values
+                    .iter()
+                    .map(|(k, v)| format!("{k}={}", v.map_or("?".to_string(), |v| v.to_string())))
+                    .collect();
+                println!("  FAIL {}  ({})", values.join(" "), f.message);
+            }
+            if r.failed > 0 {
+                Err(format!("{} combinations fail", r.failed))
+            } else {
+                Ok(())
+            }
         }
         "chips" => {
             let lib = library(&args)?;

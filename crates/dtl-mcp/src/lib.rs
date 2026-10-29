@@ -327,6 +327,7 @@ pub async fn truth_table(
 /// One step of a test: inputs to apply and outputs expected after they settle.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(inline)]
 pub struct TestCase {
     /// Input values by pin name, as balanced integers (1-trit pins: -1, 0 or 1;
     /// 3 trits: -13..=13; 6 trits: -364..=364). Inputs not given keep their
@@ -363,13 +364,21 @@ pub struct TestReport {
     pub passed: usize,
     /// Cases that failed.
     pub failed: usize,
-    /// Failed cases first (all of them), then up to 20 passing ones.
+    /// Every failed case first, then up to 20 passing ones.
     pub results: Vec<CaseResult>,
+    /// Passing cases left out of `results` (failures are never left out).
+    pub omitted_passing: usize,
 }
 
 /// Runs test cases against a chip, in order, on one simulation: state carries
 /// from case to case, so sequential circuits can be tested by driving their
-/// clock input (CLOCK chips stay low in tests; use an input pin as the clock).
+/// clock input (CLOCK chips stay low in tests; use an input pin as the clock,
+/// going -1, 0, +1, 0). For checking every input combination of a
+/// combinational chip against a formula, verify_circuit is simpler.
+///
+/// Each case: `{"inputs": {"A": 1, "B": -1}, "expect": {"Y": 0}}`. Values are
+/// balanced integers; inputs not given keep their previous value. The report
+/// lists every failure, then up to 20 passing cases.
 ///
 /// # Arguments
 /// * `cases` - Inputs to apply and outputs to expect, in order.
@@ -460,12 +469,84 @@ pub async fn test_circuit(
             bad.push(result);
         }
     }
+    let omitted_passing = passed - good.len();
     bad.extend(good);
     Ok(Json(TestReport {
         chip: c.name,
         passed,
         failed,
         results: bad,
+        omitted_passing,
+    }))
+}
+
+/// A combination that broke the rule.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct VerifyFailure {
+    /// Every pin value (null for a disconnected output).
+    pub values: BTreeMap<String, Option<i64>>,
+    /// Which rule failed, with both sides evaluated.
+    pub message: String,
+}
+
+/// Result of checking a rule over every input combination.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct VerifyResult {
+    /// Chip checked.
+    pub chip: String,
+    /// Input combinations tried.
+    pub combinations: usize,
+    /// Combinations where every rule held.
+    pub passed: usize,
+    /// Combinations where a rule failed.
+    pub failed: usize,
+    /// The first 20 failures.
+    pub failures: Vec<VerifyFailure>,
+}
+
+/// Checks a combinational chip against a rule for EVERY input combination
+/// (up to 10 input trits, 59049 combinations) and reports only the failures.
+/// Much cheaper than listing test cases.
+///
+/// The rule is an integer relation over pin names (balanced values), with
+/// `+ - *`, parentheses and `==` / `!=`; several rules can be separated by
+/// `;`. Functions: `min`, `max`, `sign`, `abs`, `wrap(x, n)` (wrap into n
+/// trits), `tmin(a, b)` / `tmax(a, b)` (trit-wise MIN/MAX), `trit(x, i)`
+/// (trit i, 0 = lowest) and `select(s, n, z, p)` (n, z or p for s < 0, = 0,
+/// > 0). Quote pin names with spaces: `"OUT 2"`.
+///
+/// Examples: `S + 27*COUT == X + Y + CIN` (adder), `Y == wrap(X + 1, 3)`
+/// (incrementer), `Y == select(S, A, B, C)` (3-way mux).
+///
+/// # Arguments
+/// * `rule` - The rule(s) every combination must satisfy.
+/// * `source` - Optional `.dtl` text to compile first (not saved).
+/// * `chip` - Chip to check; defaults to the last chip of `source`.
+/// * `project` - Project whose chips may be used; omit for the default.
+#[tool(read_only, idempotent, open_world = false)]
+pub async fn verify_circuit(
+    rule: String,
+    source: Option<String>,
+    chip: Option<String>,
+    project: Option<String>,
+    ws: State<Workspace>,
+) -> Result<Json<VerifyResult>, ToolError> {
+    let mut lib = ws.library(project.as_deref())?;
+    let c = compile_and_pick(&mut lib, source.as_deref(), chip.as_deref())?;
+    let report = dtl_core::verify::verify(&c, &lib, &rule, 20).map_err(|e| ToolError::user(e.to_string()))?;
+    Ok(Json(VerifyResult {
+        chip: c.name,
+        combinations: report.combinations,
+        passed: report.passed,
+        failed: report.failed,
+        failures: report
+            .failures
+            .into_iter()
+            .map(|f| VerifyFailure {
+                values: f.values,
+                message: f.message,
+            })
+            .collect(),
     }))
 }
 
@@ -652,7 +733,7 @@ fn design_chip(goal: String) -> String {
          2. Call list_chips to see what you can build from.\n\
          3. Write the circuit in .dtl. Prefer small helper chips you can test one by one.\n\
          4. Call check_circuit and fix every error.\n\
-         5. Verify behaviour with truth_table (small chips) or test_circuit (larger or sequential chips).\n\
+         5. Verify behaviour: truth_table for small chips, verify_circuit with a formula for larger combinational chips, test_circuit for sequential chips.\n\
          6. When the results are right, call save_circuit and summarise the chip's pins and behaviour."
     )
 }
@@ -664,7 +745,7 @@ pub fn builder(ws: Workspace) -> ServerBuilder {
         .instructions(
             "Design balanced-ternary (-1, 0, +1) logic circuits for the Digital Ternary Logic simulator. \
              Read dtl://docs/format first. Workflow: list_chips -> write .dtl -> check_circuit -> \
-             truth_table / test_circuit -> save_circuit. Storage chips: dtl://examples/storage. \
+             truth_table / verify_circuit / test_circuit -> save_circuit. Storage chips: dtl://examples/storage. \
              For the T27 computer project, follow dtl://docs/t27.",
         )
         .state(ws)
@@ -672,6 +753,7 @@ pub fn builder(ws: Workspace) -> ServerBuilder {
         .tool::<check_circuit>()
         .tool::<truth_table>()
         .tool::<test_circuit>()
+        .tool::<verify_circuit>()
         .tool::<save_circuit>()
         .tool::<get_chip>()
         .tool::<delete_chip>()

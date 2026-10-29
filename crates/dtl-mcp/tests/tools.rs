@@ -55,7 +55,8 @@ async fn advertises_tools_resources_and_prompt() {
             "list_projects",
             "save_circuit",
             "test_circuit",
-            "truth_table"
+            "truth_table",
+            "verify_circuit"
         ]
     );
     assert!(
@@ -204,7 +205,7 @@ async fn save_use_export_and_delete() {
     assert_eq!(r.is_error, None, "{}", text(&r));
 
     let r = call(&c, "get_chip", json!({ "name": "tnand", "project": "Lab" })).await;
-    assert!(text(&r).contains("OUT = u"), "{}", text(&r));
+    assert!(text(&r).contains("OUT = NEG(MIN(A, B))"), "{}", text(&r));
 
     let r = call(&c, "list_chips", json!({ "project": "Lab" })).await;
     assert!(
@@ -232,4 +233,66 @@ async fn rejects_paths_and_unknown_projects() {
     assert!(text(&r).contains("no project selected"));
     let r = call(&c, "create_project", json!({ "name": "../evil" })).await;
     assert_eq!(r.is_error, Some(true));
+}
+
+#[tokio::test]
+async fn test_case_schema_is_inline() {
+    // Some clients drop `$ref`, so the case schema must be spelled out in place.
+    let (c, _) = client("schema");
+    let tools = c.list_tools().await.unwrap().tools;
+    let t = tools.iter().find(|t| t.name == "test_circuit").unwrap();
+    let schema = serde_json::to_value(&t.input_schema).unwrap();
+    let items = &schema["properties"]["cases"]["items"];
+    assert!(items["properties"]["inputs"].is_object(), "{schema}");
+    assert!(items["properties"]["expect"].is_object(), "{schema}");
+    assert!(!schema.to_string().contains("$ref"), "{schema}");
+}
+
+#[tokio::test]
+async fn test_report_says_what_it_left_out() {
+    let (c, _) = client("omitted");
+    let cases: Vec<Value> = (0..30)
+        .map(|_| json!({ "inputs": { "A": 1, "B": 1 }, "expect": { "OUT": -1 } }))
+        .collect();
+    let r = call(&c, "test_circuit", json!({ "source": TNAND, "cases": cases })).await;
+    let s = structured(&r);
+    assert_eq!(s["passed"], 30);
+    assert_eq!(s["results"].as_array().unwrap().len(), 20);
+    assert_eq!(s["omitted_passing"], 10);
+}
+
+#[tokio::test]
+async fn verify_checks_every_combination() {
+    let (c, _) = client("verify");
+    let r = call(
+        &c,
+        "verify_circuit",
+        json!({ "source": EXAMPLE, "chip": "FULL_ADD", "rule": "S + 3*COUT == A + B + CIN" }),
+    )
+    .await;
+    assert_eq!(r.is_error, None, "{}", text(&r));
+    let s = structured(&r);
+    assert_eq!(s["combinations"], 27);
+    assert_eq!(s["passed"], 27);
+
+    // A wrong rule names the failing combination.
+    let r = call(
+        &c,
+        "verify_circuit",
+        json!({ "source": TNAND, "rule": "OUT == -min(A, B); OUT != 0" }),
+    )
+    .await;
+    let s = structured(&r);
+    assert_eq!(s["failed"], 3, "{s}");
+    assert!(
+        s["failures"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("OUT != 0 is false")
+    );
+
+    // Unknown pins are reported with the list of real ones.
+    let r = call(&c, "verify_circuit", json!({ "source": TNAND, "rule": "Q == A" })).await;
+    assert_eq!(r.is_error, Some(true));
+    assert!(text(&r).contains("unknown pin 'Q'"), "{}", text(&r));
 }

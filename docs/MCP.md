@@ -45,6 +45,7 @@ folder the app uses).
 | `list_chips` | Chips available to a circuit (built-ins and project chips), with pins in argument order |
 | `check_circuit` | Compiles `.dtl` text without saving; returns every error with its line, or the pins of each chip |
 | `truth_table` | Every input combination and the outputs (up to 6 input trits) |
+| `verify_circuit` | Checks a rule such as `S + 27*COUT == X + Y + CIN` for every input combination (up to 10 input trits) and lists the failures |
 | `test_circuit` | Runs input/expected-output cases in order on one simulation (state carries over, for sequential circuits) |
 | `save_circuit` | Saves the chips into the project and writes the source to `Circuits/` |
 | `get_chip` | A project chip as `.dtl` text, ready to edit |

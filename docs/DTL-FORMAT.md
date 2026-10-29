@@ -220,6 +220,7 @@ command line:
 | What can I use? | `list_chips` | `dtl chips -p MyProject` |
 | Validate | `check_circuit` | `dtl check adder.dtl -p MyProject` |
 | All input combinations | `truth_table` | `dtl table adder.dtl FULL_ADD` |
+| A rule for every input combination | `verify_circuit` | `dtl verify adder.dtl ADD3 "S + 27*COUT == X + Y + CIN"` |
 | Chosen cases, sequential circuits | `test_circuit` | — |
 | Save into the project | `save_circuit` | `dtl import adder.dtl -p MyProject` |
 | A project chip as text | `get_chip` | `dtl export FULL_ADD -p MyProject` |

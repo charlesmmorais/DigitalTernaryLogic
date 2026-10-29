@@ -1487,131 +1487,259 @@ fn colour_hex(c: Colour) -> String {
 }
 
 /// Writes a chip as `.dtl` text. Positions are not kept; everything that
-/// affects behaviour is.
+/// affects behaviour is. Unnamed chips with one output used once become nested
+/// calls, and the constant gates the compiler adds become `+1`, `0`, `-1`, so a
+/// compiled chip reads much like its source.
 pub fn to_text(chip: &ChipDescription, lib: &ChipLibrary) -> String {
-    let mut out = String::new();
-    let _ = writeln!(out, "chip {}", quote_chip(&chip.name));
-    let _ = writeln!(out, "  colour {}", colour_hex(chip.colour));
-    let ports = |pins: &[PinDescription]| {
-        pins.iter()
-            .map(|p| match p.trit_count {
-                TritCount::T1 => quote_name(&p.name),
-                w => format!("{}:{}", quote_name(&p.name), w.get()),
+    Exporter::new(chip, lib).text()
+}
+
+struct Exporter<'a> {
+    chip: &'a ChipDescription,
+    lib: &'a ChipLibrary,
+    names: HashMap<i32, String>,
+    constants: HashMap<i32, &'static str>,
+    inline: HashSet<i32>,
+}
+
+impl<'a> Exporter<'a> {
+    fn new(chip: &'a ChipDescription, lib: &'a ChipLibrary) -> Exporter<'a> {
+        let drivers_of = |target: PinAddress| chip.wires.iter().filter(move |w| w.target_pin_address == target);
+        let uses_of = |id: i32| chip.wires.iter().filter(move |w| w.source_pin_address.owner == id);
+
+        // Constant gates: an unnamed NEG, NTI or PTI with nothing on its input.
+        let mut constants = HashMap::new();
+        for s in &chip.sub_chips {
+            let Some(d) = lib.get(&s.name) else { continue };
+            let literal = match d.chip_type {
+                ChipType::Neg => "0",
+                ChipType::Nti => "-1",
+                ChipType::Pti => "+1",
+                _ => continue,
+            };
+            let fed = d
+                .input_pins
+                .iter()
+                .any(|p| drivers_of(PinAddress::new(s.id, p.id)).next().is_some());
+            if s.label.is_empty() && !fed {
+                constants.insert(s.id, literal);
+            }
+        }
+
+        // Inline candidates: unnamed, one output, used by exactly one wire,
+        // at most one driver per input, and no settings to write.
+        let mut inline: HashSet<i32> = chip
+            .sub_chips
+            .iter()
+            .filter(|s| {
+                let Some(d) = lib.get(&s.name) else { return false };
+                s.label.is_empty()
+                    && !constants.contains_key(&s.id)
+                    && d.output_pins.len() == 1
+                    && uses_of(s.id).count() == 1
+                    && !matches!(d.chip_type, ChipType::Key | ChipType::Pulse | ChipType::Rom729x12)
+                    && d.input_pins
+                        .iter()
+                        .all(|p| drivers_of(PinAddress::new(s.id, p.id)).count() <= 1)
             })
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
-    if !chip.input_pins.is_empty() {
-        let _ = writeln!(out, "  in  {}", ports(&chip.input_pins));
-    }
-    if !chip.output_pins.is_empty() {
-        let _ = writeln!(out, "  out {}", ports(&chip.output_pins));
+            .map(|s| s.id)
+            .collect();
+        // A loop made only of inline candidates would nest forever: name them.
+        let consumer = |id: i32| uses_of(id).next().map(|w| w.target_pin_address.owner);
+        let candidates: Vec<i32> = inline.iter().copied().collect();
+        for start in candidates {
+            let mut at = start;
+            for _ in 0..=chip.sub_chips.len() {
+                match consumer(at) {
+                    Some(next) if next == start => {
+                        inline.remove(&start);
+                        break;
+                    }
+                    Some(next) if inline.contains(&next) => at = next,
+                    _ => break,
+                }
+            }
+        }
+
+        // Names for the chips that get their own line.
+        let mut used: HashSet<String> = chip
+            .input_pins
+            .iter()
+            .chain(&chip.output_pins)
+            .map(|p| p.name.clone())
+            .collect();
+        let mut names = HashMap::new();
+        for s in &chip.sub_chips {
+            if inline.contains(&s.id) || constants.contains_key(&s.id) {
+                continue;
+            }
+            let n = if is_ident(&s.label) && !used.contains(&s.label) {
+                s.label.clone()
+            } else {
+                format!("u{}", s.id)
+            };
+            used.insert(n.clone());
+            names.insert(s.id, n);
+        }
+        Exporter {
+            chip,
+            lib,
+            names,
+            constants,
+            inline,
+        }
     }
 
-    // Instance names: a usable label, else u<id>.
-    let mut used: HashSet<String> = chip
-        .input_pins
-        .iter()
-        .chain(&chip.output_pins)
-        .map(|p| p.name.clone())
-        .collect();
-    let mut names: HashMap<i32, String> = HashMap::new();
-    for s in &chip.sub_chips {
-        let n = if is_ident(&s.label) && !used.contains(&s.label) {
-            s.label.clone()
-        } else {
-            format!("u{}", s.id)
-        };
-        used.insert(n.clone());
-        names.insert(s.id, n);
-    }
-    let pin_name = |p: &PinDescription| quote_name(&p.name);
-    let source_text = |a: PinAddress| -> String {
-        if let Some(p) = chip.input_pins.iter().find(|p| p.id == a.owner) {
+    /// Text of the signal driven by `a`.
+    fn source(&self, a: PinAddress, depth: usize) -> String {
+        if let Some(p) = self.chip.input_pins.iter().find(|p| p.id == a.owner) {
             return quote_name(&p.name);
         }
-        let Some(s) = chip.sub_chips.iter().find(|s| s.id == a.owner) else {
+        if let Some(lit) = self.constants.get(&a.owner) {
+            return (*lit).to_string();
+        }
+        let Some(s) = self.chip.sub_chips.iter().find(|s| s.id == a.owner) else {
             return "_".into();
         };
-        let n = names.get(&s.id).cloned().unwrap_or_default();
-        match lib.get(&s.name) {
-            Some(d) if d.output_pins.len() == 1 => n,
-            Some(d) => d
+        if self.inline.contains(&s.id) && depth < 64 {
+            return self.call(s.id, depth + 1);
+        }
+        let n = self.names.get(&s.id).cloned().unwrap_or_else(|| format!("u{}", s.id));
+        match self.lib.get(&s.name) {
+            Some(d) if d.output_pins.len() > 1 => d
                 .output_pins
                 .iter()
                 .find(|p| p.id == a.pin)
-                .map_or(n.clone(), |p| format!("{n}.{}", pin_name(p))),
-            None => n,
+                .map_or(n.clone(), |p| format!("{n}.{}", quote_name(&p.name))),
+            _ => n,
         }
-    };
+    }
 
-    let mut extra = Vec::new();
-    for s in &chip.sub_chips {
-        let Some(d) = lib.get(&s.name) else { continue };
-        let n = names.get(&s.id).cloned().unwrap_or_default();
-        let mut args: Vec<String> = Vec::new();
-        for p in &d.input_pins {
-            let mut drivers = chip
-                .wires
-                .iter()
-                .filter(|w| w.target_pin_address == PinAddress::new(s.id, p.id))
-                .map(|w| w.source_pin_address);
-            match drivers.next() {
-                Some(a) => args.push(source_text(a)),
-                None => args.push("_".into()),
-            }
-            for a in drivers {
-                extra.push(format!("  wire {} -> {n}.{}", source_text(a), pin_name(p)));
-            }
-        }
+    /// `CHIP(args)` for a subchip.
+    fn call(&self, id: i32, depth: usize) -> String {
+        let Some(s) = self.chip.sub_chips.iter().find(|s| s.id == id) else {
+            return "_".into();
+        };
+        let Some(d) = self.lib.get(&s.name) else {
+            return "_".into();
+        };
+        let mut args: Vec<String> = d
+            .input_pins
+            .iter()
+            .map(|p| {
+                self.chip
+                    .wires
+                    .iter()
+                    .find(|w| w.target_pin_address == PinAddress::new(id, p.id))
+                    .map_or_else(|| "_".to_string(), |w| self.source(w.source_pin_address, depth))
+            })
+            .collect();
         while args.last().is_some_and(|a| a == "_") {
             args.pop();
         }
-        let mut line = format!("  {n} = {}({})", quote_chip(&d.name), args.join(", "));
+        format!("{}({})", quote_chip(&d.name), args.join(", "))
+    }
+
+    fn options(&self, id: i32) -> String {
+        let Some(s) = self.chip.sub_chips.iter().find(|s| s.id == id) else {
+            return String::new();
+        };
+        let Some(d) = self.lib.get(&s.name) else {
+            return String::new();
+        };
         let data = s.internal_data.as_deref().unwrap_or(&[]);
         match d.chip_type {
-            ChipType::Key => {
-                if let Some(c) = data.first().and_then(|&k| char::from_u32(k)) {
-                    let _ = write!(line, " with key={c}");
-                }
-            }
-            ChipType::Pulse => {
-                if let Some(w) = data.first() {
-                    let _ = write!(line, " with width={w}");
-                }
-            }
+            ChipType::Key => data
+                .first()
+                .and_then(|&k| char::from_u32(k))
+                .map_or(String::new(), |c| format!(" with key={c}")),
+            ChipType::Pulse => data.first().map_or(String::new(), |w| format!(" with width={w}")),
             ChipType::Rom729x12 => {
                 let mut values: Vec<i32> = data.iter().map(|&w| PinState::from_word(w).value(12)).collect();
                 while values.last() == Some(&0) {
                     values.pop();
                 }
-                if !values.is_empty() {
+                if values.is_empty() {
+                    String::new()
+                } else {
                     let list: Vec<String> = values.iter().map(i32::to_string).collect();
-                    let _ = write!(line, " with data=[{}]", list.join(", "));
+                    format!(" with data=[{}]", list.join(", "))
                 }
             }
-            _ => {}
-        }
-        let _ = writeln!(out, "{line}");
-    }
-    for p in &chip.output_pins {
-        let mut drivers = chip
-            .wires
-            .iter()
-            .filter(|w| w.target_pin_address == PinAddress::dev_pin(p.id))
-            .map(|w| w.source_pin_address);
-        if let Some(a) = drivers.next() {
-            let _ = writeln!(out, "  {} = {}", quote_name(&p.name), source_text(a));
-        }
-        for a in drivers {
-            extra.push(format!("  wire {} -> {}", source_text(a), quote_name(&p.name)));
+            _ => String::new(),
         }
     }
-    for e in extra {
-        let _ = writeln!(out, "{e}");
+
+    fn text(&self) -> String {
+        let chip = self.chip;
+        let mut out = String::new();
+        let _ = writeln!(out, "chip {}", quote_chip(&chip.name));
+        if colour_hex(chip.colour) != colour_hex(default_colour(&chip.name)) {
+            let _ = writeln!(out, "  colour {}", colour_hex(chip.colour));
+        }
+        let ports = |pins: &[PinDescription]| {
+            pins.iter()
+                .map(|p| match p.trit_count {
+                    TritCount::T1 => quote_name(&p.name),
+                    w => format!("{}:{}", quote_name(&p.name), w.get()),
+                })
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        if !chip.input_pins.is_empty() {
+            let _ = writeln!(out, "  in  {}", ports(&chip.input_pins));
+        }
+        if !chip.output_pins.is_empty() {
+            let _ = writeln!(out, "  out {}", ports(&chip.output_pins));
+        }
+
+        let mut extra = Vec::new();
+        for s in &chip.sub_chips {
+            if self.inline.contains(&s.id) || self.constants.contains_key(&s.id) {
+                continue;
+            }
+            let Some(d) = self.lib.get(&s.name) else { continue };
+            let n = self.names.get(&s.id).cloned().unwrap_or_default();
+            // Extra drivers on an input become `wire` lines.
+            for p in &d.input_pins {
+                let drivers: Vec<PinAddress> = chip
+                    .wires
+                    .iter()
+                    .filter(|w| w.target_pin_address == PinAddress::new(s.id, p.id))
+                    .map(|w| w.source_pin_address)
+                    .collect();
+                for a in drivers.iter().skip(1) {
+                    extra.push(format!("  wire {} -> {n}.{}", self.source(*a, 0), quote_name(&p.name)));
+                }
+            }
+            let call = self.call(s.id, 0);
+            let opts = self.options(s.id);
+            if d.output_pins.is_empty() && s.label.is_empty() {
+                let _ = writeln!(out, "  {call}{opts}");
+            } else {
+                let _ = writeln!(out, "  {n} = {call}{opts}");
+            }
+        }
+        for p in &chip.output_pins {
+            let drivers: Vec<PinAddress> = chip
+                .wires
+                .iter()
+                .filter(|w| w.target_pin_address == PinAddress::dev_pin(p.id))
+                .map(|w| w.source_pin_address)
+                .collect();
+            if let Some(a) = drivers.first() {
+                let _ = writeln!(out, "  {} = {}", quote_name(&p.name), self.source(*a, 0));
+            }
+            for a in drivers.iter().skip(1) {
+                extra.push(format!("  wire {} -> {}", self.source(*a, 0), quote_name(&p.name)));
+            }
+        }
+        for e in extra {
+            let _ = writeln!(out, "{e}");
+        }
+        out.push_str("end\n");
+        out
     }
-    out.push_str("end\n");
-    out
 }
 
 #[cfg(test)]
