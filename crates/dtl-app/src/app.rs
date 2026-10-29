@@ -323,6 +323,7 @@ pub struct MainMenu {
     error: Option<String>,
     projects: Vec<String>,
     refreshed: bool,
+    listed_at: Option<Instant>,
     show_about: bool,
 }
 
@@ -352,10 +353,18 @@ impl DtlApp {
 
     fn main_menu(&mut self, ui: &mut egui::Ui) {
         let dir = projects_dir();
-        if !self.menu.refreshed {
+        // Re-read the folder now and then: projects may be created outside the
+        // app (by the `dtl` command line or the MCP server).
+        let stale = self
+            .menu
+            .listed_at
+            .is_none_or(|t| t.elapsed() >= Duration::from_secs(2));
+        if !self.menu.refreshed || stale {
             self.menu.projects = Project::list(&dir);
             self.menu.refreshed = true;
+            self.menu.listed_at = Some(Instant::now());
         }
+        ui.ctx().request_repaint_after(Duration::from_secs(2));
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(theme::BACKGROUND))
             .show(ui, |ui| {
