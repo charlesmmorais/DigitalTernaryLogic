@@ -19,6 +19,18 @@ use crate::library::ChipLibrary;
 /// Largest chip or project file accepted when loading (16 MiB).
 pub const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024;
 
+/// Default folder holding all projects:
+/// `%APPDATA%/DigitalTernaryLogic/Projects` on Windows,
+/// `$XDG_DATA_HOME` or `~/.local/share/DigitalTernaryLogic/Projects` elsewhere.
+pub fn default_projects_dir() -> PathBuf {
+    let base = std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("XDG_DATA_HOME").map(PathBuf::from))
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local").join("share")))
+        .unwrap_or_else(|| PathBuf::from("."));
+    base.join("DigitalTernaryLogic").join("Projects")
+}
+
 const PROJECT_FILE: &str = "ProjectDescription.json";
 const CHIPS_DIR: &str = "Chips";
 /// Name of the library collection that receives newly saved chips.

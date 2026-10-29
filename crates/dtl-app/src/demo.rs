@@ -102,6 +102,21 @@ fn wire(s: &mut Session, from: (i32, usize), to: (i32, usize)) {
     }
 }
 
+/// Opens `DTL_OPEN` (a project folder) and, if set, the chip `DTL_CHIP`.
+pub fn open_from_env() -> Option<Session> {
+    let dir = std::env::var_os("DTL_OPEN")?;
+    let (project, _) = Project::load(Path::new(&dir)).ok()?;
+    let mut s = Session::new(project);
+    crate::circuits::poll(&mut s);
+    if let Some(name) = std::env::var_os("DTL_CHIP").and_then(|n| n.into_string().ok())
+        && let Some(c) = s.project.library.get(&name).cloned()
+    {
+        s.open_chip(c, Some(name));
+    }
+    s.canvas.fit_pending = true;
+    Some(s)
+}
+
 /// Builds the demo session.
 pub fn session() -> Option<Session> {
     let dir = std::env::temp_dir().join(format!("dtl-demo-{}", std::process::id()));

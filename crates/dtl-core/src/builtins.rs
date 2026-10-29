@@ -5,6 +5,7 @@ use crate::description::{
     ChipDescription, Colour, DisplayDescription, NameDisplayLocation, PinColour, PinDescription, PinValueDisplayMode,
     TritCount, Vec2,
 };
+use crate::library::ChipLibrary;
 
 /// Size of one grid cell in world units (same as Digital Logic Sim).
 pub const GRID: f32 = 0.125;
@@ -450,4 +451,83 @@ pub fn default_collections() -> Vec<(&'static str, Vec<ChipType>)> {
         ("MEMORY", vec![ChipType::Ram6Trit, ChipType::Rom729x12]),
         ("AUDIO", vec![ChipType::Buzzer]),
     ]
+}
+
+/// Natural size `(width, height)` of a chip's display area, if it has one.
+pub fn display_size(desc: &ChipDescription, lib: &ChipLibrary, depth: usize) -> Option<(f32, f32)> {
+    if depth > 32 {
+        return None;
+    }
+    if desc.chip_type != ChipType::Custom {
+        let d = desc.displays.first()?;
+        let w = d.scale;
+        let h = if desc.chip_type == ChipType::SevenSegmentDisplay {
+            w * 1.6
+        } else {
+            w
+        };
+        return Some((w, h));
+    }
+    let (mut min_x, mut min_y, mut max_x, mut max_y) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for d in &desc.displays {
+        let sub = desc.sub_chips.iter().find(|s| s.id == d.sub_chip_id)?;
+        let (w, h) = display_size(lib.get(&sub.name)?, lib, depth + 1)?;
+        let (hw, hh) = (w * d.scale / 2.0, h * d.scale / 2.0);
+        min_x = min_x.min(d.position.x - hw);
+        max_x = max_x.max(d.position.x + hw);
+        min_y = min_y.min(d.position.y - hh);
+        max_y = max_y.max(d.position.y + hh);
+    }
+    (min_x <= max_x).then_some((max_x - min_x, max_y - min_y))
+}
+
+/// True if a chip shows a display (built-in, or nested in a custom chip).
+pub fn has_display(desc: &ChipDescription) -> bool {
+    !desc.displays.is_empty()
+}
+
+/// Prepares a player chip for saving: orders pins top to bottom, lays the
+/// chosen subchip displays out in a row on the body and sizes the body to
+/// fit its name, pins and displays.
+pub fn finish_custom_chip(c: &mut ChipDescription, displays: &[i32], lib: &ChipLibrary) {
+    c.chip_type = ChipType::Custom;
+    c.input_pins.sort_by(|a, b| b.position.y.total_cmp(&a.position.y));
+    c.output_pins.sort_by(|a, b| b.position.y.total_cmp(&a.position.y));
+
+    let mut row: Vec<(i32, f32, f32)> = Vec::new();
+    for &id in displays {
+        if let Some(s) = c.sub_chips.iter().find(|s| s.id == id)
+            && let Some(d) = lib.get(&s.name)
+            && let Some((w, h)) = display_size(d, lib, 0)
+        {
+            row.push((id, w, h));
+        }
+    }
+    let gap = GRID;
+    let row_w: f32 = row.iter().map(|r| r.1).sum::<f32>() + gap * row.len().saturating_sub(1) as f32;
+    let row_h = row.iter().map(|r| r.2).fold(0.0f32, f32::max);
+    let mut x = -row_w / 2.0;
+    c.displays = row
+        .iter()
+        .map(|&(id, w, _)| {
+            let d = DisplayDescription {
+                sub_chip_id: id,
+                position: Vec2::new(x + w / 2.0, 0.0),
+                scale: 1.0,
+            };
+            x += w + gap;
+            d
+        })
+        .collect();
+
+    let pins_h = min_height_for_pins(&c.input_pins).max(min_height_for_pins(&c.output_pins));
+    let name_w = c.name.chars().count() as f32 * 0.16 + 0.4;
+    let width = name_w.max(row_w + GRID * 4.0).max(GRID * 6.0);
+    let height = pins_h.max(row_h + GRID * 4.0).max(GRID * 4.0);
+    c.size = Vec2::new((width / GRID).ceil() * GRID, (height / GRID).ceil() * GRID);
+    c.name_location = if row.is_empty() {
+        NameDisplayLocation::Centre
+    } else {
+        NameDisplayLocation::Top
+    };
 }

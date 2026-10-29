@@ -3,6 +3,7 @@
 
 mod app;
 mod canvas;
+mod circuits;
 mod demo;
 mod editor;
 mod menus;

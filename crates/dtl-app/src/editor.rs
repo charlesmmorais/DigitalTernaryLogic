@@ -462,71 +462,7 @@ impl Editor {
         let mut c = self.chip.clone();
         c.name = name.to_string();
         c.colour = colour;
-        c.chip_type = ChipType::Custom;
-        c.input_pins.sort_by(|a, b| b.position.y.total_cmp(&a.position.y));
-        c.output_pins.sort_by(|a, b| b.position.y.total_cmp(&a.position.y));
-
-        // Displays in a row, each at its natural size.
-        let mut row: Vec<(i32, f32, f32)> = Vec::new();
-        for &id in displays {
-            if let Some(s) = self.subchip(id)
-                && let Some(d) = lib.get(&s.name)
-                && let Some((w, h)) = display_size(d, lib, 0)
-            {
-                row.push((id, w, h));
-            }
-        }
-        let gap = GRID;
-        let row_w: f32 = row.iter().map(|r| r.1).sum::<f32>() + gap * row.len().saturating_sub(1) as f32;
-        let row_h = row.iter().map(|r| r.2).fold(0.0f32, f32::max);
-        let mut x = -row_w / 2.0;
-        c.displays = row
-            .iter()
-            .map(|&(id, w, _)| {
-                let d = dtl_core::DisplayDescription {
-                    sub_chip_id: id,
-                    position: DVec2::new(x + w / 2.0, 0.0),
-                    scale: 1.0,
-                };
-                x += w + gap;
-                d
-            })
-            .collect();
-
-        let pins_h = builtins::min_height_for_pins(&c.input_pins).max(builtins::min_height_for_pins(&c.output_pins));
-        let name_w = name.chars().count() as f32 * 0.16 + 0.4;
-        let width = name_w.max(row_w + GRID * 4.0).max(GRID * 6.0);
-        let height = pins_h.max(row_h + GRID * 4.0).max(GRID * 4.0);
-        c.size = DVec2::new((width / GRID).ceil() * GRID, (height / GRID).ceil() * GRID);
-        if !row.is_empty() {
-            c.name_location = NameDisplayLocation::Top;
-        }
+        builtins::finish_custom_chip(&mut c, displays, lib);
         c
     }
-}
-
-/// Natural size of a chip's display area, if it has one.
-pub fn display_size(desc: &ChipDescription, lib: &ChipLibrary, depth: usize) -> Option<(f32, f32)> {
-    if depth > 32 {
-        return None;
-    }
-    if desc.chip_type != ChipType::Custom {
-        let d = desc.displays.first()?;
-        let w = d.scale;
-        let h = if desc.chip_type == ChipType::SevenSegmentDisplay {
-            w * 1.6
-        } else {
-            w
-        };
-        return Some((w, h));
-    }
-    let mut bounds: Option<Rect> = None;
-    for d in &desc.displays {
-        let sub = desc.sub_chips.iter().find(|s| s.id == d.sub_chip_id)?;
-        let sd = lib.get(&sub.name)?;
-        let (w, h) = display_size(sd, lib, depth + 1)?;
-        let r = Rect::from_center_size(pos2(d.position.x, d.position.y), vec2(w * d.scale, h * d.scale));
-        bounds = Some(bounds.map_or(r, |b| b.union(r)));
-    }
-    bounds.map(|b| (b.width(), b.height()))
 }

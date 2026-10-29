@@ -1,0 +1,60 @@
+# Balanced-ternary arithmetic built only from MIN, MAX, NEG, PTI and NTI.
+# A trit is -1, 0 or +1. "Booleans" use +1 for true and -1 for false.
+
+# Trit detectors: +1 when the input has that value, otherwise -1.
+chip IS_POS
+  in  X
+  out Y
+  Y = NEG(PTI(X))
+end
+
+chip IS_NEG
+  in  X
+  out Y
+  Y = NTI(X)
+end
+
+chip IS_ZERO
+  in  X
+  out Y
+  Y = NEG(MAX(IS_POS(X), IS_NEG(X)))
+end
+
+# Cyclic increment and decrement: -1 -> 0 -> +1 -> -1.
+chip INC
+  in  X
+  out Y
+  Y = MAX(IS_ZERO(X), MIN(IS_NEG(X), 0))
+end
+
+chip DEC
+  in  X
+  out Y
+  Y = MAX(IS_NEG(X), MIN(IS_POS(X), 0))
+end
+
+# Half adder: A + B = S + 3*C.
+chip HALF_ADD
+  colour 4caf7a
+  in  A, B
+  out S, C
+  plus  = MIN(IS_POS(B), INC(A))
+  minus = MIN(IS_NEG(B), DEC(A))
+  same  = MIN(IS_ZERO(B), A)
+  S = MAX(same, MAX(plus, minus))
+  # Carry is the consensus: A when A = B, otherwise 0.
+  C = MAX(MIN(A, B), MIN(MAX(A, B), 0))
+end
+
+# Full adder: A + B + CIN = S + 3*COUT.
+chip FULL_ADD
+  colour 3f8fd0
+  in  A, B, CIN
+  out S, COUT
+  h1 = HALF_ADD(A, B)
+  h2 = HALF_ADD(h1.S, CIN)
+  S = h2.S
+  # The two carries never have the same sign, so their sum fits in a trit.
+  hc = HALF_ADD(h1.C, h2.C)
+  COUT = hc.S
+end

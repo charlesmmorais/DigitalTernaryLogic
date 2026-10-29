@@ -29,6 +29,28 @@ cargo run --release -p dtl-app
 Projects are stored in `%APPDATA%/DigitalTernaryLogic/Projects` (Windows) or
 `~/.local/share/DigitalTernaryLogic/Projects`.
 
+## Circuits as text (`.dtl`)
+
+Chips can also be written as text, by hand or by an AI model:
+
+```text
+chip TNAND
+  in  A, B
+  out OUT
+  OUT = NEG(MIN(A, B))
+end
+```
+
+Save `.dtl` files in a project's `Circuits/` folder (MENU → Open Circuits
+Folder) and the app imports them automatically. The `dtl` command-line tool
+checks files, prints truth tables and imports them without the app:
+
+```bash
+cargo run -p dtl-cli -- table examples/arithmetic.dtl FULL_ADD
+```
+
+Full reference, written to be handed to an AI: [docs/DTL-FORMAT.md](docs/DTL-FORMAT.md).
+
 ## Controls
 
 | Action | How |
@@ -51,6 +73,7 @@ Projects are stored in `%APPDATA%/DigitalTernaryLogic/Projects` (Windows) or
 | --- | --- |
 | `crates/dtl-core` | Engine: trits, simulator, built-in chips, file format, projects |
 | `crates/dtl-app` | The editor (eframe/egui) |
+| `crates/dtl-cli` | `dtl`: check, simulate, import and export `.dtl` files |
 
 Development self-check: `DTL_DEMO=1 DTL_SCREENSHOT=shot.bmp cargo run -p dtl-app`
 opens a sample circuit, saves a screenshot and exits.

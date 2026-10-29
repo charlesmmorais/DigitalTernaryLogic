@@ -17,12 +17,7 @@ use crate::theme;
 
 /// Where projects are stored.
 pub fn projects_dir() -> PathBuf {
-    let base = std::env::var_os("APPDATA")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("XDG_DATA_HOME").map(PathBuf::from))
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local").join("share")))
-        .unwrap_or_else(|| PathBuf::from("."));
-    base.join("DigitalTernaryLogic").join("Projects")
+    dtl_core::project::default_projects_dir()
 }
 
 fn seed() -> u64 {
@@ -49,6 +44,10 @@ pub struct Session {
     pub toast: Option<(String, Instant)>,
     /// Request to leave to the main menu.
     pub quit_to_menu: bool,
+    /// Watcher of the project's Circuits folder.
+    pub circuits: crate::circuits::Watcher,
+    /// Errors from the last import of `.dtl` files.
+    pub circuit_errors: Vec<String>,
 }
 
 impl Session {
@@ -61,6 +60,7 @@ impl Session {
         let mut runner_sim = sim;
         runner_sim.steps_per_clock_transition = d.prefs_sim_steps_per_clock_tick;
         let runner = SimRunner::start(runner_sim, d.prefs_sim_target_steps_per_second, d.prefs_sim_paused);
+        let circuits = crate::circuits::Watcher::new(project.dir());
         Session {
             project,
             editor: Editor::new(chip, None),
@@ -70,6 +70,8 @@ impl Session {
             menus: Menus::default(),
             toast: None,
             quit_to_menu: false,
+            circuits,
+            circuit_errors: Vec::new(),
         }
     }
 
@@ -341,8 +343,8 @@ impl DtlApp {
         cc.egui_ctx.set_visuals_of(egui::Theme::Dark, visuals);
         DtlApp {
             menu: MainMenu::default(),
-            session: std::env::var_os("DTL_DEMO")
-                .and_then(|_| crate::demo::session())
+            session: crate::demo::open_from_env()
+                .or_else(|| std::env::var_os("DTL_DEMO").and_then(|_| crate::demo::session()))
                 .map(Box::new),
             screenshot: crate::demo::Screenshot::from_env(),
         }
@@ -469,6 +471,7 @@ impl eframe::App for DtlApp {
                 }
             }
         });
+        crate::circuits::poll(session);
         menus::dialogs(session, ui.ctx());
         if session.quit_to_menu {
             self.session = None;

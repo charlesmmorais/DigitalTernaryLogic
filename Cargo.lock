@@ -771,6 +771,14 @@ dependencies = [
  "dtl-core",
  "eframe",
  "egui",
+ "serde_json",
+]
+
+[[package]]
+name = "dtl-cli"
+version = "0.1.0"
+dependencies = [
+ "dtl-core",
 ]
 
 [[package]]

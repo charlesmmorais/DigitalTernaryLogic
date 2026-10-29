@@ -7,12 +7,16 @@
 //! - [`library`]: looking chips up by name.
 //! - [`sim`]: the simulator.
 //! - [`project`]: projects on disk.
+//! - [`netlist`]: the `.dtl` text format.
+//! - [`analysis`]: truth tables and test runs.
 #![warn(missing_docs)]
 
+pub mod analysis;
 pub mod builtins;
 pub mod chip_type;
 pub mod description;
 pub mod library;
+pub mod netlist;
 pub mod project;
 pub mod sim;
 pub mod trit;

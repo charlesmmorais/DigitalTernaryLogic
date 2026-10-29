@@ -219,6 +219,14 @@ fn menu_items(s: &mut Session, ui: &mut Ui) {
         s.menus.library = Some(LibraryDialog::default());
         ui.close();
     }
+    if ui.button("Export Chip as .dtl").clicked() {
+        crate::circuits::export_current(s);
+        ui.close();
+    }
+    if ui.button("Open Circuits Folder").clicked() {
+        crate::circuits::open_folder(s);
+        ui.close();
+    }
     if ui.button("Preferences").clicked() {
         s.menus.prefs = true;
         ui.close();
@@ -276,6 +284,31 @@ pub fn dialogs(s: &mut Session, ctx: &Context) {
     library_dialog(s, ctx);
     prefs_dialog(s, ctx);
     rom_dialog(s, ctx);
+    circuit_errors_dialog(s, ctx);
+}
+
+fn circuit_errors_dialog(s: &mut Session, ctx: &Context) {
+    if s.circuit_errors.is_empty() {
+        return;
+    }
+    let mut open = true;
+    egui::Window::new("CIRCUIT FILE ERRORS")
+        .open(&mut open)
+        .collapsible(false)
+        .default_width(560.0)
+        .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
+        .show(ctx, |ui| {
+            ui.label("These .dtl files in the Circuits folder were not imported. Fix them and save; they are re-read automatically.");
+            ui.add_space(6.0);
+            egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+                for e in &s.circuit_errors {
+                    ui.label(RichText::new(e).monospace().color(Color32::from_rgb(240, 150, 130)));
+                }
+            });
+        });
+    if !open {
+        s.circuit_errors.clear();
+    }
 }
 
 fn confirm(s: &mut Session, ctx: &Context) {
