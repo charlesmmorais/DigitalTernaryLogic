@@ -11,10 +11,18 @@ mod sim_runner;
 mod theme;
 
 fn main() -> eframe::Result {
+    // DTL_WINDOW=WIDTHxHEIGHT sets the initial size (handy for checking layouts).
+    let size = std::env::var("DTL_WINDOW")
+        .ok()
+        .and_then(|v| {
+            v.split_once('x')
+                .and_then(|(w, h)| Some([w.parse().ok()?, h.parse().ok()?]))
+        })
+        .unwrap_or([1280.0, 800.0]);
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Digital Ternary Logic")
-            .with_inner_size([1280.0, 800.0])
+            .with_inner_size(size)
             .with_min_inner_size([800.0, 500.0]),
         ..Default::default()
     };
