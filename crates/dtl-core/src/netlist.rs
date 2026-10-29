@@ -1134,6 +1134,22 @@ fn compile_chip(ast: &ChipAst, lib: &ChipLibrary) -> Result<ChipDescription, Vec
             .push(err(ast.line, format!("'{name}' is the name of a built-in chip")));
     }
 
+    // Pin ids of an earlier version of this chip are kept (matched by name):
+    // chips that already use it refer to its pins by id, so adding, removing
+    // or reordering pins must not shift the ids of the others.
+    let previous: HashMap<String, i32> = lib
+        .get(&name)
+        .filter(|c| c.chip_type == ChipType::Custom)
+        .map(|c| {
+            c.input_pins
+                .iter()
+                .chain(&c.output_pins)
+                .map(|p| (p.name.to_uppercase(), p.id))
+                .collect()
+        })
+        .unwrap_or_default();
+    ctx.next_id = previous.values().copied().max().unwrap_or(0) + 1;
+
     // Pass 1: pins and named instances, so signals can be used before they
     // are defined (feedback loops need that).
     for p in &ast.ports {
@@ -1142,7 +1158,10 @@ fn compile_chip(ast: &ChipAst, lib: &ChipLibrary) -> Result<ChipDescription, Vec
             ctx.errors.push(err(p.line, format!("'{}' is declared twice", p.name)));
             continue;
         }
-        let id = ctx.id();
+        let id = match previous.get(&pin_name) {
+            Some(&id) => id,
+            None => ctx.id(),
+        };
         let desc = PinDescription {
             name: pin_name,
             id,

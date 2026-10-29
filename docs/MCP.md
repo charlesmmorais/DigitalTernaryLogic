@@ -17,7 +17,7 @@ The binary is `target/release/dtl-mcp` (`dtl-mcp.exe` on Windows).
 **Claude Code**
 
 ```bash
-claude mcp add digital-ternary-logic -- C:\Users\xales\Documents\Claude\DigitalTernaryLogic\target\release\dtl-mcp.exe --project MyProject
+claude mcp add digital-ternary-logic -- <repo>\target\release\dtl-mcp.exe --project MyProject
 ```
 
 **Claude Desktop** (`claude_desktop_config.json`)
@@ -26,7 +26,7 @@ claude mcp add digital-ternary-logic -- C:\Users\xales\Documents\Claude\DigitalT
 {
   "mcpServers": {
     "digital-ternary-logic": {
-      "command": "C:\\Users\\xales\\Documents\\Claude\\DigitalTernaryLogic\\target\\release\\dtl-mcp.exe",
+      "command": "C:\\path\\to\\DigitalTernaryLogic\\target\\release\\dtl-mcp.exe",
       "args": ["--project", "MyProject"]
     }
   }

@@ -341,6 +341,14 @@ impl ChipDescription {
         self.name.eq_ignore_ascii_case(other)
     }
 
+    /// Pin description by name (case-insensitive, inputs first).
+    pub fn pin_by_name(&self, name: &str) -> Option<&PinDescription> {
+        self.input_pins
+            .iter()
+            .chain(&self.output_pins)
+            .find(|p| p.name.eq_ignore_ascii_case(name))
+    }
+
     /// Pin description by id (inputs first).
     pub fn pin(&self, id: i32) -> Option<&PinDescription> {
         self.input_pins.iter().chain(&self.output_pins).find(|p| p.id == id)

@@ -52,6 +52,13 @@ cargo run -p dtl-cli -- table examples/arithmetic.dtl FULL_ADD
 
 Full reference, written to be handed to an AI: [docs/DTL-FORMAT.md](docs/DTL-FORMAT.md).
 
+## T27: a computer built by an AI
+
+[`examples/t27`](examples/t27) holds T27, a small balanced-ternary computer
+with a front panel in the spirit of the Altair 8800 (3-trit data, 27 words of
+memory), designed chip by chip by an AI model through the MCP server and
+tested at every step. Specification: [docs/T27.md](docs/T27.md).
+
 ## MCP server
 
 `dtl-mcp` lets an AI model (Claude Code, Claude Desktop or any MCP client)

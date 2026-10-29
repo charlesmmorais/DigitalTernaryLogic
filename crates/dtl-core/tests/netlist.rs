@@ -193,3 +193,34 @@ fn verify_spreads_its_examples() {
     let last = &r.failures[2].values;
     assert_ne!(first, last);
 }
+
+#[test]
+fn recompiling_a_chip_keeps_its_pin_ids() {
+    // A user chip wired to GATE's outputs must survive GATE gaining an input.
+    let mut lib = library_with("chip GATE\n in A, B\n out MN, MX\n MN = MIN(A, B)\n MX = MAX(A, B)\nend\n");
+    for c in compile(
+        "chip USER\n in A, B\n out LO, HI\n g = GATE(A, B)\n LO = g.MN\n HI = g.MX\nend\n",
+        &lib,
+    )
+    .expect("user")
+    {
+        lib.insert(c);
+    }
+    let before = lib.get("GATE").expect("gate").clone();
+    // New version: an extra input first, outputs listed in the other order.
+    let v2 = "chip GATE\n in EN, A, B\n out MX, MN\n MN = MIN(A, B)\n MX = MAX(MAX(A, B), MIN(EN, -1))\nend\n";
+    for c in compile(v2, &lib).expect("gate v2") {
+        lib.insert(c);
+    }
+    let after = lib.get("GATE").expect("gate");
+    for p in before.input_pins.iter().chain(&before.output_pins) {
+        assert_eq!(after.pin_by_name(&p.name).map(|q| q.id), Some(p.id), "{}", p.name);
+    }
+    // USER, compiled against the old GATE, still computes MIN and MAX.
+    let user = lib.get("USER").expect("user");
+    for r in truth_table(user, &lib).expect("table") {
+        let (a, b) = (r.inputs[0], r.inputs[1]);
+        assert_eq!(r.outputs[0].value(1), a.min(b));
+        assert_eq!(r.outputs[1].value(1), a.max(b));
+    }
+}

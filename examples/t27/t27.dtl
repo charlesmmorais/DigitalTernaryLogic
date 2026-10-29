@@ -1,0 +1,389 @@
+# T27: a balanced-ternary front-panel computer (see docs/T27.md).
+#
+# Designed chip by chip by an AI model through the dtl-mcp server, every chip
+# tested before use. Chips are listed bottom-up: each one only uses chips
+# defined above it. Exported from the "Laboratorio IA" project.
+#
+# Load it with:   dtl import examples/t27/t27.dtl -p MyProject
+# or copy this file into a project's Circuits/ folder while the app is open.
+
+chip D_LATCH
+  colour 8a6fd1
+  in  D, EN
+  out Q
+  q = MAX(MAX(MIN(NEG(PTI(EN)), D), MIN(PTI(EN), q)), MIN(D, q))
+  Q = q
+end
+
+chip D_FLIPFLOP
+  colour 6f5bc4
+  in  D, CLK
+  out Q
+  master = D_LATCH(D, NTI(CLK))
+  slave = D_LATCH(master, CLK)
+  Q = slave
+end
+
+chip IS_POS
+  in  X
+  out Y
+  Y = NEG(PTI(X))
+end
+
+chip ONESHOT
+  colour d1786f
+  in  B, CLK
+  out P
+  s1 = D_FLIPFLOP(IS_POS(B), CLK)
+  s2 = D_FLIPFLOP(s1, CLK)
+  P = MIN(IS_POS(s1), NEG(IS_POS(s2)))
+end
+
+chip REG1
+  colour 5a4fb0
+  in  D, LOAD, CLK
+  out Q
+  ff = D_FLIPFLOP(MAX(MIN(NEG(PTI(LOAD)), D), MIN(PTI(LOAD), ff)), CLK)
+  Q = ff
+end
+
+chip REG3
+  colour 4b4fa8
+  in  D:3, LOAD, CLK
+  out Q:3
+  d = 3-1TRIT(D)
+  r2 = REG1(d."OUT 2", LOAD, CLK)
+  r1 = REG1(d."OUT 1", LOAD, CLK)
+  r0 = REG1(d."OUT 0", LOAD, CLK)
+  Q = 1-3TRIT(r2, r1, r0)
+end
+
+chip IS_NEG
+  in  X
+  out Y
+  Y = NTI(X)
+end
+
+chip DECODE
+  in  OP:3
+  out LDA, STA, ADD, SUB, LDI, ADI, MIN, MAX, NEG, JMP, JSG, OUT, IN, HLT
+  t = 3-1TRIT(OP)
+  p2 = IS_POS(t."OUT 2")
+  n2 = IS_NEG(t."OUT 2")
+  z2 = NEG(MAX(p2, n2))
+  p1 = IS_POS(t."OUT 1")
+  n1 = IS_NEG(t."OUT 1")
+  z1 = NEG(MAX(p1, n1))
+  p0 = IS_POS(t."OUT 0")
+  n0 = IS_NEG(t."OUT 0")
+  z0 = NEG(MAX(p0, n0))
+  hz = MIN(z2, z1)
+  hzp = MIN(z2, p1)
+  hpn = MIN(p2, n1)
+  hpz = MIN(p2, z1)
+  hpp = MIN(p2, p1)
+  LDA = MIN(hz, p0)
+  STA = MIN(hzp, n0)
+  ADD = MIN(hzp, z0)
+  SUB = MIN(hzp, p0)
+  LDI = MIN(hpn, n0)
+  ADI = MIN(hpn, z0)
+  MIN = MIN(hpn, p0)
+  MAX = MIN(hpz, n0)
+  NEG = MIN(hpz, z0)
+  JMP = MIN(hpz, p0)
+  JSG = MIN(hpp, n0)
+  OUT = MIN(hpp, z0)
+  IN = MIN(hpp, p0)
+  HLT = MIN(hz, n0)
+end
+
+chip MUX3
+  in  S, A, B, C
+  out Y
+  selA = NTI(S)
+  pS = PTI(S)
+  selC = NEG(pS)
+  nS = NTI(S)
+  notA = NEG(nS)
+  selB = MIN(pS, notA)
+  gA = MIN(selA, A)
+  gB = MIN(selB, B)
+  gC = MIN(selC, C)
+  gAB = MAX(gA, gB)
+  Y = MAX(gAB, gC)
+end
+
+chip MUX2_3
+  in  SEL, A:3, B:3
+  out Y:3
+  a = 3-1TRIT(A)
+  b = 3-1TRIT(B)
+  y2 = MUX3(SEL, b."OUT 2", b."OUT 2", a."OUT 2")
+  y1 = MUX3(SEL, b."OUT 1", b."OUT 1", a."OUT 1")
+  y0 = MUX3(SEL, b."OUT 0", b."OUT 0", a."OUT 0")
+  Y = 1-3TRIT(y2, y1, y0)
+end
+
+chip IS_ZERO
+  in  X
+  out Y
+  Y = NEG(MAX(IS_POS(X), IS_NEG(X)))
+end
+
+chip INC
+  in  X
+  out Y
+  Y = MAX(IS_ZERO(X), MIN(IS_NEG(X), 0))
+end
+
+chip DEC
+  in  X
+  out Y
+  Y = MAX(IS_NEG(X), MIN(IS_POS(X), 0))
+end
+
+chip HALF_ADD
+  colour 4caf7a
+  in  A, B
+  out S, C
+  plus = MIN(IS_POS(B), INC(A))
+  minus = MIN(IS_NEG(B), DEC(A))
+  same = MIN(IS_ZERO(B), A)
+  S = MAX(same, MAX(plus, minus))
+  C = MAX(MIN(A, B), MIN(MAX(A, B), 0))
+end
+
+chip FULL_ADD
+  colour 3f8fd0
+  in  A, B, CIN
+  out S, COUT
+  h1 = HALF_ADD(A, B)
+  h2 = HALF_ADD(h1.S, CIN)
+  hc = HALF_ADD(h1.C, h2.C)
+  S = h2.S
+  COUT = hc.S
+end
+
+chip ADD3
+  in  X:3, Y:3, CIN
+  out S:3, COUT
+  x = 3-1TRIT(X)
+  y = 3-1TRIT(Y)
+  f0 = FULL_ADD(x."OUT 0", y."OUT 0", CIN)
+  f1 = FULL_ADD(x."OUT 1", y."OUT 1", f0.COUT)
+  f2 = FULL_ADD(x."OUT 2", y."OUT 2", f1.COUT)
+  S = 1-3TRIT(f2.S, f1.S, f0.S)
+  COUT = f2.COUT
+end
+
+chip NEG3
+  in  X:3
+  out Y:3
+  x = 3-1TRIT(X)
+  Y = 1-3TRIT(NEG(x."OUT 2"), NEG(x."OUT 1"), NEG(x."OUT 0"))
+end
+
+chip ADDSUB3
+  in  SUB, A:3, B:3
+  out S:3
+  y = MUX2_3(SUB, NEG3(B), B)
+  s = ADD3(A, y, 0)
+  S = s.S
+end
+
+chip MIN3
+  in  A:3, B:3
+  out Y:3
+  a = 3-1TRIT(A)
+  b = 3-1TRIT(B)
+  Y = 1-3TRIT(MIN(a."OUT 2", b."OUT 2"), MIN(a."OUT 1", b."OUT 1"), MIN(a."OUT 0", b."OUT 0"))
+end
+
+chip MAX3
+  in  A:3, B:3
+  out Y:3
+  a = 3-1TRIT(A)
+  b = 3-1TRIT(B)
+  Y = 1-3TRIT(MAX(a."OUT 2", b."OUT 2"), MAX(a."OUT 1", b."OUT 1"), MAX(a."OUT 0", b."OUT 0"))
+end
+
+chip ALU_CORE
+  in  PASS, ARITH, SUB, TMIN, TMAX, NEGA, A:3, B:3
+  out R:3
+  keep = NEG(MAX(MAX(PASS, ARITH), MAX(MAX(TMIN, TMAX), NEGA)))
+  a = 3-1TRIT(A)
+  b = 3-1TRIT(B)
+  s = 3-1TRIT(ADDSUB3(SUB, A, B))
+  mn = 3-1TRIT(MIN3(A, B))
+  mx = 3-1TRIT(MAX3(A, B))
+  ng = 3-1TRIT(NEG3(A))
+  r2 = MAX(MAX(MAX(MIN(PASS, b."OUT 2"), MIN(ARITH, s."OUT 2")), MAX(MIN(TMIN, mn."OUT 2"), MIN(TMAX, mx."OUT 2"))), MAX(MIN(NEGA, ng."OUT 2"), MIN(keep, a."OUT 2")))
+  r1 = MAX(MAX(MAX(MIN(PASS, b."OUT 1"), MIN(ARITH, s."OUT 1")), MAX(MIN(TMIN, mn."OUT 1"), MIN(TMAX, mx."OUT 1"))), MAX(MIN(NEGA, ng."OUT 1"), MIN(keep, a."OUT 1")))
+  r0 = MAX(MAX(MAX(MIN(PASS, b."OUT 0"), MIN(ARITH, s."OUT 0")), MAX(MIN(TMIN, mn."OUT 0"), MIN(TMAX, mx."OUT 0"))), MAX(MIN(NEGA, ng."OUT 0"), MIN(keep, a."OUT 0")))
+  R = 1-3TRIT(r2, r1, r0)
+end
+
+chip CLR3
+  in  CLR, X:3
+  out Y:3
+  c = IS_POS(CLR)
+  lo = MIN(c, 0)
+  hi = MAX(NEG(c), 0)
+  x = 3-1TRIT(X)
+  Y = 1-3TRIT(MIN(MAX(x."OUT 2", lo), hi), MIN(MAX(x."OUT 1", lo), hi), MIN(MAX(x."OUT 0", lo), hi))
+end
+
+chip SIGN3
+  in  X:3
+  out S
+  x = 3-1TRIT(X)
+  z2 = IS_ZERO(x."OUT 2")
+  z1 = IS_ZERO(x."OUT 1")
+  low = MAX(MIN(z1, x."OUT 0"), MIN(NEG(z1), x."OUT 1"))
+  S = MAX(MIN(z2, low), MIN(NEG(z2), x."OUT 2"))
+end
+
+chip INC3
+  in  X:3
+  out Y:3
+  x = 3-1TRIT(X)
+  h0 = HALF_ADD(x."OUT 0", +1)
+  h1 = HALF_ADD(x."OUT 1", h0.C)
+  h2 = HALF_ADD(x."OUT 2", h1.C)
+  Y = 1-3TRIT(h2.S, h1.S, h0.S)
+end
+
+chip T27_CORE
+  in  CLK, RESET, RUN, MEM:6, SWITCH:3, PCSET, PCIN:3, PCINC
+  out ADDR:3, WDATA:6, WE, PC:3, A:3, OUT:3, PHASE, HALTED
+  z3 = 1-3TRIT(0, 0, 0)
+  pc = REG3(CLR3(RESET, pcsrc), pcload, CLK)
+  acc = REG3(CLR3(RESET, alu), aload, CLK)
+  outr = REG3(CLR3(RESET, acc), oload, CLK)
+  irh = REG3(CLR3(RESET, mem."OUT 1"), irload, CLK)
+  irl = REG3(CLR3(RESET, mem."OUT 0"), irload, CLK)
+  phase = REG1(MIN(nrst, fetch), phload, CLK)
+  halt = REG1(nrst, hload, CLK)
+  rst = IS_POS(RESET)
+  nrst = NEG(rst)
+  exec = IS_POS(phase)
+  fetch = NEG(exec)
+  nh = NEG(IS_POS(halt))
+  go = MIN(nh, MAX(IS_POS(RUN), exec))
+  gx = MIN(go, exec)
+  idle = MIN(NEG(go), fetch)
+  pset = MIN(idle, IS_POS(PCSET))
+  pinc = MIN(idle, IS_POS(PCINC))
+  d = DECODE(irh)
+  mem = 6-3TRIT(MEM)
+  bsel = MUX2_3(MAX(d.LDI, d.ADI), irl, MUX2_3(d.IN, SWITCH, mem."OUT 0"))
+  pass = MAX(d.LDA, MAX(d.LDI, d.IN))
+  arith = MAX(d.ADD, MAX(d.ADI, d.SUB))
+  alu = ALU_CORE(pass, arith, d.SUB, d.MIN, d.MAX, d.NEG, acc, bsel)
+  jsg = ADD3(irl, z3, SIGN3(acc))
+  jt = MUX2_3(d.JSG, jsg.S, irl)
+  pcnext = MUX2_3(exec, jt, INC3(pc))
+  pcsrc = MUX2_3(pset, PCIN, pcnext)
+  pcload = MAX(MAX(rst, MAX(pset, pinc)), MIN(go, MAX(fetch, MAX(d.JMP, d.JSG))))
+  aload = MAX(rst, gx)
+  oload = MAX(rst, MIN(gx, d.OUT))
+  irload = MAX(rst, MIN(go, fetch))
+  phload = MAX(rst, go)
+  hload = MAX(rst, MIN(gx, d.HLT))
+  ADDR = MUX2_3(exec, irl, pc)
+  WDATA = 3-6TRIT(z3, acc)
+  WE = MIN(nrst, MIN(exec, d.STA))
+  PC = pc
+  A = acc
+  OUT = outr
+  PHASE = phase
+  HALTED = halt
+end
+
+chip T27_SYS
+  colour 3f7fbf
+  in  CLK, ADDR:3, DATA:6, RUN, EXAMINE, DEPOSIT, STEP, RESET
+  out PC:3, WORD:6, A:3, OUT:3, PHASE, HALTED, RUNNING
+  stopped = NEG(IS_POS(RUN))
+  ex = MIN(stopped, ONESHOT(EXAMINE, CLK))
+  dep = MIN(stopped, ONESHOT(DEPOSIT, CLK))
+  stp = MIN(stopped, ONESHOT(STEP, CLK))
+  rst = ONESHOT(RESET, CLK)
+  run = MAX(IS_POS(RUN), stp)
+  dsw = 6-3TRIT(DATA)
+  core = T27_CORE(CLK, rst, run, ram, dsw."OUT 0", ex, ADDR, dep)
+  wd = 6-3TRIT(core.WDATA)
+  wdata = 3-6TRIT(MUX2_3(dep, dsw."OUT 1", wd."OUT 1"), MUX2_3(dep, dsw."OUT 0", wd."OUT 0"))
+  ram = RAM-6(3-6TRIT(1-3TRIT(0, 0, 0), core.ADDR), wdata, MAX(core.WE, dep), _, NEG(CLK))
+  PC = core.PC
+  WORD = ram
+  A = core.A
+  OUT = core.OUT
+  PHASE = core.PHASE
+  HALTED = core.HALTED
+  RUNNING = MIN(NEG(IS_POS(core.HALTED)), MAX(run, IS_POS(core.PHASE)))
+end
+
+chip T27
+  colour 2f5f8f
+  in  ADDR:3, DATA:6, RUN
+  out PC:3, WORD:6, A:3, OUT:3, HALTED
+  clk = CLOCK()
+  EXAMINE = BUTTON()
+  DEPOSIT = BUTTON()
+  STEP = BUTTON()
+  RESET = BUTTON()
+  m = T27_SYS(clk, ADDR, DATA, RUN, EXAMINE, DEPOSIT, STEP, RESET)
+  pc = 3-1TRIT(m.PC)
+  PC2 = LED(pc."OUT 2")
+  PC1 = LED(pc."OUT 1")
+  PC0 = LED(pc."OUT 0")
+  w = 6-1TRIT(m.WORD)
+  W5 = LED(w."OUT 5")
+  W4 = LED(w."OUT 4")
+  W3 = LED(w."OUT 3")
+  W2 = LED(w."OUT 2")
+  W1 = LED(w."OUT 1")
+  W0 = LED(w."OUT 0")
+  a = 3-1TRIT(m.A)
+  A2 = LED(a."OUT 2")
+  A1 = LED(a."OUT 1")
+  A0 = LED(a."OUT 0")
+  o = 3-1TRIT(m.OUT)
+  OUT2 = LED(o."OUT 2")
+  OUT1 = LED(o."OUT 1")
+  OUT0 = LED(o."OUT 0")
+  RUNNING = LED(m.RUNNING)
+  HALT = LED(m.HALTED)
+  PHASE = LED(m.PHASE)
+  PC = m.PC
+  WORD = m.WORD
+  A = m.A
+  OUT = m.OUT
+  HALTED = m.HALTED
+end
+
+chip T27_ROMTEST_COUNT
+  in  CLK, RESET, RUN, SWITCH:3
+  out OUT:3, PC:3, A:3, HALTED, PHASE
+  core = T27_CORE(CLK, RESET, RUN, rom."OUT A", SWITCH)
+  rom = "ROM 729×12"(3-6TRIT(1-3TRIT(-1, -1, -1), core.ADDR)) with data=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 140, 275, 0, -27, -27, 324, 161, 301]
+  OUT = core.OUT
+  PC = core.PC
+  A = core.A
+  HALTED = core.HALTED
+  PHASE = core.PHASE
+end
+
+chip T27_ROMTEST_ADD
+  in  CLK, RESET, RUN, SWITCH:3
+  out OUT:3, PC:3, A:3, HALTED, PHASE
+  core = T27_CORE(CLK, RESET, RUN, rom."OUT A", SWITCH)
+  rom = "ROM 729×12"(3-6TRIT(1-3TRIT(-1, -1, -1), core.ADDR)) with data=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 7, 26, 79, 324, -27]
+  OUT = core.OUT
+  PC = core.PC
+  A = core.A
+  HALTED = core.HALTED
+  PHASE = core.PHASE
+end
