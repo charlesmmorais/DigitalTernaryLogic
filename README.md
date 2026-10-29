@@ -26,8 +26,9 @@ Clocks and keys alternate between `+1` and `-1`.
 cargo run --release -p dtl-app
 ```
 
-Projects are stored in `%APPDATA%/DigitalTernaryLogic/Projects` (Windows) or
-`~/.local/share/DigitalTernaryLogic/Projects`.
+Projects are stored in `Documents/DigitalTernaryLogic/Projects` (Windows) or
+`~/.local/share/DigitalTernaryLogic/Projects`; `DTL_PROJECTS_DIR` overrides it.
+Projects from the old `%APPDATA%` location are copied over on first start.
 
 ## Circuits as text (`.dtl`)
 

@@ -19,16 +19,77 @@ use crate::library::ChipLibrary;
 /// Largest chip or project file accepted when loading (16 MiB).
 pub const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024;
 
-/// Default folder holding all projects:
-/// `%APPDATA%/DigitalTernaryLogic/Projects` on Windows,
-/// `$XDG_DATA_HOME` or `~/.local/share/DigitalTernaryLogic/Projects` elsewhere.
+/// Default folder holding all projects. `DTL_PROJECTS_DIR` overrides it.
+///
+/// - Windows: `Documents\DigitalTernaryLogic\Projects` in the user's profile.
+///   Not `%APPDATA%`: Windows gives packaged apps (an MSIX-installed AI client
+///   that launches the MCP server, for example) a private copy of AppData, so
+///   projects written there would be invisible to the editor.
+/// - Elsewhere: `$XDG_DATA_HOME/DigitalTernaryLogic/Projects`, or
+///   `~/.local/share/DigitalTernaryLogic/Projects`.
 pub fn default_projects_dir() -> PathBuf {
-    let base = std::env::var_os("APPDATA")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("XDG_DATA_HOME").map(PathBuf::from))
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local").join("share")))
-        .unwrap_or_else(|| PathBuf::from("."));
-    base.join("DigitalTernaryLogic").join("Projects")
+    if let Some(dir) = std::env::var_os("DTL_PROJECTS_DIR").filter(|d| !d.is_empty()) {
+        return PathBuf::from(dir);
+    }
+    let base = if cfg!(windows) {
+        std::env::var_os("USERPROFILE").map(|h| PathBuf::from(h).join("Documents"))
+    } else {
+        std::env::var_os("XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local").join("share")))
+    };
+    base.unwrap_or_else(|| PathBuf::from("."))
+        .join("DigitalTernaryLogic")
+        .join("Projects")
+}
+
+/// Where earlier versions kept projects on Windows (`%APPDATA%`).
+fn legacy_projects_dir() -> Option<PathBuf> {
+    if !cfg!(windows) {
+        return None;
+    }
+    std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("DigitalTernaryLogic").join("Projects"))
+}
+
+fn copy_dir(from: &Path, to: &Path, depth: usize) -> io::Result<()> {
+    if depth > 8 {
+        return Ok(());
+    }
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        let dest = to.join(entry.file_name());
+        if kind.is_dir() {
+            copy_dir(&entry.path(), &dest, depth + 1)?;
+        } else if kind.is_file() && !dest.exists() {
+            fs::copy(entry.path(), dest)?;
+        }
+    }
+    Ok(())
+}
+
+/// Copies projects from the folder earlier versions used into `target`,
+/// when `target` is the default folder and lacks them. The old folder is left
+/// as it was. Returns the names of the projects copied.
+pub fn migrate_legacy_projects(target: &Path) -> Vec<String> {
+    let Some(old) = legacy_projects_dir() else {
+        return Vec::new();
+    };
+    if target != default_projects_dir() || old == target || !old.is_dir() {
+        return Vec::new();
+    }
+    let mut copied = Vec::new();
+    for name in Project::list(&old) {
+        let dest = target.join(&name);
+        if dest.exists() {
+            continue;
+        }
+        if copy_dir(&old.join(&name), &dest, 0).is_ok() {
+            copied.push(name);
+        }
+    }
+    copied
 }
 
 const PROJECT_FILE: &str = "ProjectDescription.json";

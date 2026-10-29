@@ -49,6 +49,7 @@ async fn main() -> ExitCode {
         }
     }
 
+    let _ = dtl_core::project::migrate_legacy_projects(&projects_dir);
     let ws = dtl_mcp::Workspace::new(projects_dir, project.as_deref());
     let server = match dtl_mcp::server(ws) {
         Ok(s) => s,

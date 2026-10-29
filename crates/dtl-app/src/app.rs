@@ -340,6 +340,7 @@ impl DtlApp {
         let mut visuals = egui::Visuals::dark();
         visuals.panel_fill = theme::PANEL;
         visuals.window_fill = Color32::from_rgb(38, 38, 41);
+        let _ = dtl_core::project::migrate_legacy_projects(&projects_dir());
         cc.egui_ctx.set_theme(egui::ThemePreference::Dark);
         cc.egui_ctx.set_visuals_of(egui::Theme::Dark, visuals);
         DtlApp {

@@ -234,6 +234,9 @@ fn run(raw: &[String]) -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
+    for name in dtl_core::project::migrate_legacy_projects(&default_projects_dir()) {
+        eprintln!("copied project '{name}' to {}", default_projects_dir().display());
+    }
     let raw: Vec<String> = std::env::args().skip(1).collect();
     match run(&raw) {
         Ok(()) => ExitCode::SUCCESS,
