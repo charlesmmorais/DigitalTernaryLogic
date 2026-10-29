@@ -261,6 +261,21 @@ pub fn all() -> Vec<ChipDescription> {
     );
     key.name_location = NameDisplayLocation::Hidden;
     v.push(key);
+    // The button's face is its display, so it also shows on custom chips.
+    let mut button = chip(
+        ChipType::Button,
+        Vec2::new(GRID * 6.0, GRID * 4.0),
+        DARK,
+        Vec::new(),
+        vec![p1("OUT", 0)],
+    );
+    button.name_location = NameDisplayLocation::Hidden;
+    button.displays = vec![DisplayDescription {
+        sub_chip_id: -1,
+        position: Vec2::default(),
+        scale: GRID * 3.0,
+    }];
+    v.push(button);
 
     // ---- Basic gates ----
     v.push(gate2(ChipType::Min, Colour::rgb(0.73, 0.26, 0.26)));
@@ -425,6 +440,7 @@ pub fn default_collections() -> Vec<(&'static str, Vec<ChipType>)> {
                 ChipType::Out3Trit,
                 ChipType::Out6Trit,
                 ChipType::Key,
+                ChipType::Button,
             ],
         ),
         (

@@ -418,3 +418,45 @@ fn project_save_load_rename_delete() {
     assert!(again.library.get("TNAND").is_none());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn button_is_high_only_while_held() {
+    let lib = ChipLibrary::with_builtins();
+    let mut b = Builder::new("PANEL");
+    let out = b.output("OUT");
+    let inner = b.sub("BUTTON");
+    b.wire(PinAddress::new(inner, 0), out);
+    let mut sim = Simulator::build(&b.build(), &lib, 0).expect("build");
+    sim.step();
+    assert_eq!(read(&sim, out), -1, "released");
+    let button = sim.child(sim.root(), inner).expect("button");
+    sim.set_button(button, true);
+    sim.step();
+    assert_eq!(read(&sim, out), 1, "held");
+    sim.set_button(button, false);
+    sim.step();
+    assert_eq!(read(&sim, out), -1, "released again");
+    // Pressing something that is not a button does nothing.
+    sim.set_button(sim.root(), true);
+}
+
+#[test]
+fn old_projects_gain_new_builtins() {
+    let root = std::env::temp_dir().join(format!("dtl-test-old-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let p = Project::create(&root, "Old").expect("create");
+    // Simulate a project saved before BUTTON existed.
+    let file = p.dir().join("ProjectDescription.json");
+    let text = std::fs::read_to_string(&file).expect("read");
+    std::fs::write(&file, text.replace(",\n        \"BUTTON\"", "")).expect("write");
+    assert!(!std::fs::read_to_string(&file).expect("read").contains("\"BUTTON\""));
+    let (loaded, _) = Project::load(p.dir()).expect("load");
+    assert!(
+        loaded
+            .description
+            .chip_collections
+            .iter()
+            .any(|c| c.name == "IN/OUT" && c.chips.iter().any(|n| n == "BUTTON"))
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}

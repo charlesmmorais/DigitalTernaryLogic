@@ -224,6 +224,8 @@ impl Simulator {
             ChipType::DisplayRgb | ChipType::DisplayDot => ADDRESS_SPACE * 2 + 1,
             // memory, last clock state
             ChipType::Ram6Trit => ADDRESS_SPACE + 1,
+            // pressed flag (runtime only, never saved)
+            ChipType::Button => 1,
             _ => 0,
         };
         if t == ChipType::Ram6Trit {
@@ -477,6 +479,17 @@ impl Simulator {
         }
     }
 
+    /// Presses or releases a BUTTON chip (anywhere in the hierarchy).
+    /// Does nothing if `chip` is not a button.
+    pub fn set_button(&mut self, chip: ChipRef, held: bool) {
+        if let Some(c) = self.chips.get_mut(chip.0 as usize)
+            && c.chip_type == ChipType::Button
+            && let Some(v) = c.internal.first_mut()
+        {
+            *v = u32::from(held);
+        }
+    }
+
     /// The root chip.
     pub fn root(&self) -> ChipRef {
         ChipRef(self.root)
@@ -700,6 +713,10 @@ impl Simulator {
             ChipType::TriStateBuffer => {
                 let out = if b.first_is_pos() { a } else { PinState::DISCONNECTED };
                 self.set_output(chip, 0, out);
+            }
+            ChipType::Button => {
+                let held = c.internal.first().is_some_and(|&v| v == 1);
+                self.set_output(chip, 0, PinState::single(if held { Trit::Pos } else { Trit::Neg }));
             }
             ChipType::Key => {
                 let key = c.internal.first().copied().unwrap_or(0);

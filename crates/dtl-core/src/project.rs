@@ -223,7 +223,8 @@ impl Project {
     /// reported in the second value.
     pub fn load(dir: &Path) -> io::Result<(Project, Vec<String>)> {
         let text = read_limited(&dir.join(PROJECT_FILE))?;
-        let description: ProjectDescription = serde_json::from_str(&text).map_err(|e| invalid(e.to_string()))?;
+        let mut description: ProjectDescription = serde_json::from_str(&text).map_err(|e| invalid(e.to_string()))?;
+        add_missing_builtins(&mut description);
         let mut library = ChipLibrary::with_builtins();
         let mut problems = Vec::new();
         let chips_dir = dir.join(CHIPS_DIR);
@@ -412,4 +413,28 @@ fn sanitize_dir(name: &str) -> io::Result<String> {
         return Err(invalid("invalid project name"));
     }
     Ok(t.to_string())
+}
+
+/// Adds built-in chips that a project made by an older version does not list
+/// to their default library group, so new built-ins show up everywhere.
+fn add_missing_builtins(d: &mut ProjectDescription) {
+    for (group, chips) in builtins::default_collections() {
+        for t in chips {
+            let name = t.name();
+            if d.chip_collections
+                .iter()
+                .any(|c| c.chips.iter().any(|n| n.eq_ignore_ascii_case(name)))
+            {
+                continue;
+            }
+            match d.chip_collections.iter_mut().find(|c| c.name == group) {
+                Some(c) => c.chips.push(name.to_string()),
+                None => d.chip_collections.push(ChipCollection {
+                    name: group.to_string(),
+                    chips: vec![name.to_string()],
+                    is_toggled_open: false,
+                }),
+            }
+        }
+    }
 }

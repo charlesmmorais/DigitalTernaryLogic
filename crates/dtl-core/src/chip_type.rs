@@ -74,6 +74,8 @@ pub enum ChipType {
     Out6Trit,
     /// Keyboard key: `+1` while held, `-1` otherwise.
     Key,
+    /// Push button: `+1` while the mouse holds it down, `-1` otherwise.
+    Button,
 
     // ---- Buses ----
     /// 1-trit bus origin.
@@ -126,6 +128,7 @@ impl ChipType {
             ChipType::Out3Trit => "OUT-3",
             ChipType::Out6Trit => "OUT-6",
             ChipType::Key => "KEY",
+            ChipType::Button => "BUTTON",
             ChipType::Bus1Trit => "BUS-1",
             ChipType::BusTerminus1Trit => "BUS-TERMINUS-1",
             ChipType::Bus3Trit => "BUS-3",

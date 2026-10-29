@@ -146,7 +146,16 @@ pub fn session() -> Option<Session> {
     s.inputs.insert(n, PinState::from_value(7, TritCount::T3.get()));
     s.runner.lock().sim.set_dev_input(n, PinState::from_value(7, 3));
     let _ = s.place("CLOCK", vec2(-1.0, 3.0), None)?;
-    let _ = s.place("LED", vec2(1.0, 3.0), None)?;
+    let led = s.place("LED", vec2(1.0, 3.0), None)?;
+    let button = s.place("BUTTON", vec2(-3.5, 3.0), None)?;
+    wire(&mut s, (button, 0), (led, 0));
+    // DTL_DEMO_PRESS=1 holds the button down, to check its pressed look.
+    if std::env::var_os("DTL_DEMO_PRESS").is_some() {
+        let mut shared = s.runner.lock();
+        if let Some(b) = shared.sim.child(shared.sim.root(), button) {
+            shared.sim.set_button(b, true);
+        }
+    }
     // DTL_DEMO_ROTATE=1 turns the gates and the splitter, to check rotated drawing.
     if std::env::var_os("DTL_DEMO_ROTATE").is_some() {
         s.editor.set_rotation(min, 1);

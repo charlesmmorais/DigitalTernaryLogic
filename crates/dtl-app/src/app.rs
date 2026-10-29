@@ -99,6 +99,8 @@ impl Session {
             sim.set_dev_input(p.id, state);
         }
         self.runner.lock().sim = sim;
+        self.canvas.held_button = None;
+        self.canvas.buttons.clear();
     }
 
     /// Starts editing `chip` (`saved` is its library name).

@@ -160,6 +160,7 @@ trit. Aliases in parentheses.
 | `CLOCK` | — | `CLK` | +1 / -1, speed set in the app |
 | `PULSE` | `IN` | `PULSE` | +1 for `width` steps after IN becomes +1, else -1 |
 | `KEY` | — | `OUT` | +1 while the key is held, else -1 |
+| `BUTTON` | — | `OUT` | +1 while the mouse holds it down, else -1; shown on the chip's face. Stays -1 in `truth_table` / `test_circuit`: test with an input pin instead |
 | `RAM-6` (`RAM`) | `ADDRESS:6`, `DATA:6`, `WRITE`, `RESET`, `CLOCK` | `OUT:6` | 729 words; writes/resets on the clock's rise to +1 |
 | `"ROM 729×12"` (`ROM`) | `ADDRESS:6` | `"OUT B":6`, `"OUT A":6` | 12-trit words; B = high 6 trits |
 | `3-1TRIT` | `IN:3` | `"OUT 2"`, `"OUT 1"`, `"OUT 0"` | split; `"OUT 0"` is trit 0 |

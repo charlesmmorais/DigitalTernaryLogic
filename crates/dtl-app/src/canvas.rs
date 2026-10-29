@@ -149,6 +149,10 @@ pub struct Canvas {
     pub mouse: Vec2,
     /// True if the next frame should centre the view on the chip.
     pub fit_pending: bool,
+    /// Button faces drawn last frame (world rect, chip), for clicking.
+    pub buttons: Vec<(Rect, ChipRef)>,
+    /// The button being held down.
+    pub held_button: Option<ChipRef>,
 }
 
 fn dist_to_segment(p: Vec2, a: Vec2, b: Vec2) -> (f32, Vec2) {
@@ -304,8 +308,24 @@ pub fn show(s: &mut Session, ui: &mut Ui) {
 
     // ---- Mouse ----
     let (pressed, released) = ui.input(|i| (i.pointer.primary_pressed(), i.pointer.primary_released()));
+    let button = s
+        .canvas
+        .buttons
+        .iter()
+        .find(|(r, _)| r.contains(pos2(m.x, m.y)))
+        .map(|(_, c)| *c);
     if pressed && hover.is_some() {
-        on_press(s, m, hit.clone(), shift, snapping, straight, &paths);
+        match button {
+            // Clicking a button's face presses it (its border still drags the chip).
+            Some(b) if matches!(s.canvas.mode, Mode::Idle) && !shift => {
+                s.runner.lock().sim.set_button(b, true);
+                s.canvas.held_button = Some(b);
+            }
+            _ => on_press(s, m, hit.clone(), shift, snapping, straight, &paths),
+        }
+    }
+    if released && let Some(b) = s.canvas.held_button.take() {
+        s.runner.lock().sim.set_button(b, false);
     }
     if let Mode::Moving {
         elements,
@@ -388,9 +408,10 @@ pub fn show(s: &mut Session, ui: &mut Ui) {
         _ => None,
     };
     draw_wires(&painter, s, sim, &pins, &paths, hovered_wire);
-    draw_subchips(&painter, s, sim, &lib, &hit);
+    let buttons = draw_subchips(&painter, s, sim, &lib, &hit);
     draw_dev_pins(&painter, s, sim, &hit);
     drop(sim_guard);
+    s.canvas.buttons = buttons;
     draw_mode_overlay(&painter, s, &lib, &pins, m, snapping, straight);
     if let Some(Hit::Pin(p)) = &hit
         && s.project.description.prefs_chip_pin_names_display_mode != 2
@@ -764,8 +785,16 @@ fn draw_pin(p: &Painter, cam: &Camera, pos: Vec2, width: TritCount, dir: Vec2, h
     }
 }
 
-fn draw_subchips(p: &Painter, s: &Session, sim: &Simulator, lib: &ChipLibrary, hit: &Option<Hit>) {
+/// Draws the subchips. Returns the button faces drawn, for clicking.
+fn draw_subchips(
+    p: &Painter,
+    s: &Session,
+    sim: &Simulator,
+    lib: &ChipLibrary,
+    hit: &Option<Hit>,
+) -> Vec<(Rect, ChipRef)> {
     let cam = &s.canvas.cam;
+    let mut buttons = Vec::new();
     for sub in &s.editor.chip.sub_chips {
         let Some(desc) = lib.get(&sub.name) else { continue };
         let centre = v(sub.position);
@@ -792,7 +821,7 @@ fn draw_subchips(p: &Painter, s: &Session, sim: &Simulator, lib: &ChipLibrary, h
         if !desc.displays.is_empty()
             && let Some(r) = chip_ref
         {
-            draw_display(p, cam, sim, r, desc, lib, centre, 1.0, 0);
+            draw_display(p, cam, sim, r, desc, lib, centre, 1.0, 0, &mut buttons);
         }
         match desc.chip_type {
             ChipType::Key => {
@@ -874,6 +903,7 @@ fn draw_subchips(p: &Painter, s: &Session, sim: &Simulator, lib: &ChipLibrary, h
             }
         }
     }
+    buttons
 }
 
 fn seg_colour(t: Trit) -> Color32 {
@@ -896,6 +926,7 @@ pub fn draw_display(
     centre: Vec2,
     scale: f32,
     depth: usize,
+    buttons: &mut Vec<(Rect, ChipRef)>,
 ) {
     if depth > 32 {
         return;
@@ -925,6 +956,7 @@ pub fn draw_display(
                     centre + v(d.position) * scale,
                     scale * d.scale,
                     depth + 1,
+                    buttons,
                 );
             }
         }
@@ -953,6 +985,21 @@ pub fn draw_display(
                 let c = seg_colour(input(i as i32).first());
                 p.rect_filled(cam.rect(*seg), CornerRadius::same(cam.len(t * 0.3).min(100.0) as u8), c);
             }
+        }
+        ChipType::Button => {
+            let w = desc.displays.first().map_or(0.4, |d| d.scale) * scale;
+            let held = sim.internal(chip).first().is_some_and(|&v| v == 1);
+            let c = cam.to_screen(centre);
+            let r = cam.len(w / 2.0);
+            p.circle_filled(c, r, Color32::from_gray(15));
+            let face = if held {
+                theme::SEG_POS
+            } else {
+                Color32::from_rgb(120, 40, 38)
+            };
+            p.circle_filled(c, r * if held { 0.78 } else { 0.85 }, face);
+            p.circle_stroke(c, r, Stroke::new((r * 0.12).max(1.0), Color32::from_gray(90)));
+            buttons.push((Rect::from_center_size(pos2(centre.x, centre.y), Vec2::splat(w)), chip));
         }
         ChipType::DisplayLed => {
             let w = desc.displays.first().map_or(0.4, |d| d.scale) * scale;

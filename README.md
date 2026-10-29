@@ -71,6 +71,7 @@ claude mcp add digital-ternary-logic -- <path>/target/release/dtl-mcp --project 
 | Wire | click a pin, click to add bends, click the target pin (Shift: straight) |
 | Branch a wire | click an existing wire |
 | Toggle an input | click it (Shift+click goes backwards: +1 → 0 → -1) |
+| Press a BUTTON | hold the mouse on its face (drag its border to move it) |
 | Select / move | click or drag a box; drag to move (Ctrl snaps to the grid) |
 | Delete | Delete / Backspace, or right-click → Delete |
 | Undo / redo | Ctrl+Z / Ctrl+Y |

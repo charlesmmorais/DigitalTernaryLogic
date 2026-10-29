@@ -169,3 +169,12 @@ fn displays_are_shown_on_the_chip() {
         .expect("led");
     assert_eq!(chip.displays[0].sub_chip_id, led.id);
 }
+
+#[test]
+fn buttons_in_text_show_on_the_chip() {
+    let lib = library_with("chip PANEL\n out GO\n go = BUTTON()\n GO = go\nend\n");
+    let chip = lib.get("PANEL").expect("chip");
+    let button = chip.sub_chips.iter().find(|s| s.name == "BUTTON").expect("button");
+    assert_eq!(button.label, "go");
+    assert!(chip.displays.iter().any(|d| d.sub_chip_id == button.id));
+}
