@@ -537,6 +537,27 @@ impl Simulator {
         self.chips.get(chip.0 as usize).map(|c| c.chip_type)
     }
 
+    /// A fingerprint of every pin and memory value in the simulation. It
+    /// changes whenever anything anywhere changes, so equal fingerprints on
+    /// consecutive steps mean the whole circuit has settled.
+    pub fn fingerprint(&self) -> u64 {
+        // FNV-1a over pin states and internal memory.
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        let mut mix = |v: u64| {
+            h ^= v;
+            h = h.wrapping_mul(0x0100_0000_01b3);
+        };
+        for p in &self.pins {
+            mix(p.state.to_word() as u64 | (u64::from(p.state.z()) << 32));
+        }
+        for c in &self.chips {
+            for &v in &c.internal {
+                mix(u64::from(v));
+            }
+        }
+        h
+    }
+
     /// Number of steps run so far.
     pub fn frame(&self) -> u64 {
         self.frame

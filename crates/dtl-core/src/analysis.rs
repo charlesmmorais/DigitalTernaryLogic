@@ -49,7 +49,7 @@ impl std::fmt::Display for TableError {
 impl std::error::Error for TableError {}
 
 /// Applies `inputs` (balanced values, in pin order) and steps until the
-/// outputs stop changing. Returns the outputs and whether they settled.
+/// whole circuit stops changing (every pin and memory cell). Returns the outputs and whether they settled.
 pub fn evaluate(sim: &mut Simulator, chip: &ChipDescription, inputs: &[i32]) -> (Vec<PinState>, bool) {
     for (p, &v) in chip.input_pins.iter().zip(inputs) {
         sim.set_dev_input(p.id, PinState::from_value(v, p.trit_count.get()));
@@ -63,22 +63,24 @@ pub fn evaluate(sim: &mut Simulator, chip: &ChipDescription, inputs: &[i32]) -> 
             })
             .collect()
     };
-    let mut last = read(sim);
+    // Settled means nothing anywhere changes any more, not just the outputs:
+    // while a clock is low, outputs stay put but internal latches still move.
+    let mut last = sim.fingerprint();
     let mut stable = 0;
     for _ in 0..SETTLE_STEPS {
         sim.step();
-        let now = read(sim);
+        let now = sim.fingerprint();
         if now == last {
             stable += 1;
-            if stable >= 3 {
-                return (now, true);
+            if stable >= 2 {
+                return (read(sim), true);
             }
         } else {
             stable = 0;
             last = now;
         }
     }
-    (last, false)
+    (read(sim), false)
 }
 
 /// Every input combination of a combinational chip and its outputs.
