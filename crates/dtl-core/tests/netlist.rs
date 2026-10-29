@@ -178,3 +178,18 @@ fn buttons_in_text_show_on_the_chip() {
     assert_eq!(button.label, "go");
     assert!(chip.displays.iter().any(|d| d.sub_chip_id == button.id));
 }
+
+#[test]
+fn verify_spreads_its_examples() {
+    let lib = library_with(ARITHMETIC);
+    let half = lib.get("HALF_ADD").expect("half");
+    // Wrong on purpose: fails wherever B is not 0 (6 of 9 combinations).
+    let r = dtl_core::verify::verify(half, &lib, "S == A", 3).expect("verify");
+    assert_eq!(r.combinations, 9);
+    assert_eq!(r.failed, 6, "{r:?}");
+    assert_eq!(r.failures.len(), 3);
+    // First and last failing combinations are both shown.
+    let first = &r.failures[0].values;
+    let last = &r.failures[2].values;
+    assert_ne!(first, last);
+}

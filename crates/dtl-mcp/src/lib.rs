@@ -500,13 +500,16 @@ pub struct VerifyResult {
     pub passed: usize,
     /// Combinations where a rule failed.
     pub failed: usize,
-    /// The first 20 failures.
+    /// Up to 20 example failures, spread over all the failing combinations.
     pub failures: Vec<VerifyFailure>,
+    /// How many failures are in `failures` (the rest are left out).
+    pub shown: usize,
 }
 
 /// Checks a combinational chip against a rule for EVERY input combination
-/// (up to 10 input trits, 59049 combinations) and reports only the failures.
-/// Much cheaper than listing test cases.
+/// (up to 10 input trits, 59049 combinations) and reports only the failures:
+/// the count, plus up to 20 examples spread over them. Much cheaper than
+/// listing test cases.
 ///
 /// The rule is an integer relation over pin names (balanced values), with
 /// `+ - *`, parentheses and `==` / `!=`; several rules can be separated by
@@ -534,7 +537,9 @@ pub async fn verify_circuit(
     let mut lib = ws.library(project.as_deref())?;
     let c = compile_and_pick(&mut lib, source.as_deref(), chip.as_deref())?;
     let report = dtl_core::verify::verify(&c, &lib, &rule, 20).map_err(|e| ToolError::user(e.to_string()))?;
+    let shown = report.failures.len();
     Ok(Json(VerifyResult {
+        shown,
         chip: c.name,
         combinations: report.combinations,
         passed: report.passed,

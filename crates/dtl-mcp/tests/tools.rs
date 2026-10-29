@@ -284,6 +284,7 @@ async fn verify_checks_every_combination() {
     .await;
     let s = structured(&r);
     assert_eq!(s["failed"], 3, "{s}");
+    assert_eq!(s["shown"], 3, "{s}");
     assert!(
         s["failures"][0]["message"]
             .as_str()

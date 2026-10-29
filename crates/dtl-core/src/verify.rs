@@ -115,7 +115,8 @@ fn lex(s: &str) -> Result<Vec<Tok>, String> {
                 out.push(Tok::Sym(","));
                 i += 1;
             }
-            other => return Err(format!("unexpected character '{other}'")),
+            '=' => return Err(format!("single '=' at column {}: use '==' to compare", i + 1)),
+            other => return Err(format!("unexpected character '{other}' at column {}", i + 1)),
         }
     }
     Ok(out)
@@ -352,7 +353,7 @@ pub struct Report {
     pub passed: usize,
     /// Combinations that broke a rule.
     pub failed: usize,
-    /// The first failures (up to the limit given).
+    /// Example failures (up to the limit given), spread over all of them.
     pub failures: Vec<Failure>,
 }
 
@@ -369,7 +370,8 @@ impl fmt::Display for VerifyError {
 impl std::error::Error for VerifyError {}
 
 /// Checks `rules` for every input combination of a combinational chip.
-/// Keeps the first `max_failures` failures.
+/// Reports up to `max_failures` failures, spread evenly over all the
+/// failing combinations (not just the first ones).
 pub fn verify(
     chip: &ChipDescription,
     lib: &ChipLibrary,
@@ -394,8 +396,14 @@ pub fn verify(
     let probe: BTreeMap<String, i64> = known.iter().map(|n| (n.clone(), 0)).collect();
     for r in &rules {
         for side in [&r.left, &r.right] {
-            eval(side, &probe)
-                .map_err(|e| VerifyError(format!("{e} (pins of {}: {})", chip.name, known.join(", "))))?;
+            eval(side, &probe).map_err(|e| {
+                VerifyError(format!(
+                    "in '{}': {e} (pins of {}: {})",
+                    r.text,
+                    chip.name,
+                    known.join(", ")
+                ))
+            })?;
         }
     }
 
@@ -408,6 +416,7 @@ pub fn verify(
         failed: 0,
         failures: Vec::new(),
     };
+    let mut failures: Vec<Failure> = Vec::new();
     for n in 0..rows {
         let mut rest = n;
         let mut inputs = vec![0i32; chip.input_pins.len()];
@@ -449,12 +458,19 @@ pub fn verify(
             None => report.passed += 1,
             Some(message) => {
                 report.failed += 1;
-                if report.failures.len() < max_failures {
-                    report.failures.push(Failure { values, message });
-                }
+                failures.push(Failure { values, message });
             }
         }
     }
+    // Pick examples spread over the failures, first and last included.
+    let n = failures.len();
+    let shown = n.min(max_failures);
+    let picks: Vec<usize> = match shown {
+        0 => Vec::new(),
+        1 => vec![0],
+        k => (0..k).map(|i| i * (n - 1) / (k - 1)).collect(),
+    };
+    report.failures = picks.into_iter().filter_map(|i| failures.get(i).cloned()).collect();
     Ok(report)
 }
 
@@ -491,6 +507,13 @@ mod tests {
         assert_eq!(e("select(0, 1, 2, 3)"), 2);
         assert_eq!(e("min(3, -2, 7) + max(1, 4)"), 2);
         assert_eq!(e("-(2 - 5) * 2"), 6);
+    }
+
+    #[test]
+    fn single_equals_gets_a_hint() {
+        let e = parse_rules("Y = X").expect_err("single =");
+        assert!(e.contains("use '=='"), "{e}");
+        assert!(e.contains("column 3"), "{e}");
     }
 
     #[test]

@@ -7,7 +7,7 @@ only: ids, positions, sizes and wire paths are generated when it is imported.
 This document is the complete reference. If you are an AI model asked to build
 a circuit, read it all, write a `.dtl` file, then check and test it with
 the MCP tools `check_circuit` and `truth_table` / `test_circuit` (or the `dtl`
-command line, see [Workflow](#workflow)) and fix what they report.
+command line, see [Workflow](#7-workflow)) and fix what they report.
 
 ## 1. Values
 
@@ -248,7 +248,36 @@ file has errors, a window lists them; fix the file and save again.
 A file is re-imported only when it changes, and re-importing replaces the
 chips it defines, including any layout changes made in the editor.
 
-## 8. Grammar
+## 8. Rules for `verify_circuit`
+
+`verify_circuit` (and `dtl verify`) checks a combinational chip against a
+rule for **every** input combination, up to 10 input trits (59,049
+combinations), and reports how many fail plus up to 20 examples spread over
+them.
+
+A rule compares two integer expressions over pin names with `==` or `!=`.
+Separate several rules with `;`: all must hold. Values are balanced integers
+(a 3-trit pin goes from -13 to 13). Quote pin names with spaces: `"OUT 2"`.
+
+| Function | Value |
+| --- | --- |
+| `+ - *`, `( )` | integer arithmetic |
+| `min(a, b, ...)`, `max(a, b, ...)` | smallest / largest |
+| `sign(x)`, `abs(x)` | -1, 0 or +1; absolute value |
+| `wrap(x, n)` | `x` wrapped into the range of `n` trits (overflow, as the hardware does) |
+| `tmin(a, b)`, `tmax(a, b)` | trit-by-trit MIN / MAX of two values |
+| `trit(x, i)` | trit `i` of `x` (0 = least significant) |
+| `select(s, n, z, p)` | `n`, `z` or `p` when `s` is < 0, = 0 or > 0 |
+
+| Chip | Rule |
+| --- | --- |
+| adder | `S + 27*COUT == X + Y + CIN` |
+| incrementer | `Y == wrap(X + 1, 3)` |
+| 3-way mux | `Y == select(SEL, N, Z, P)` |
+| equality | `E == select(abs(X - Y), 1, 1, -1)` |
+| sign and range | `S == sign(X); abs(S) != 2` |
+
+## 9. Grammar
 
 ```text
 file      = { chip } ;

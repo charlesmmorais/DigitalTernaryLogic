@@ -179,6 +179,13 @@ fn run(raw: &[String]) -> Result<(), String> {
             let chip = lib.get(name).cloned().ok_or(format!("no chip named {name}"))?;
             let r = dtl_core::verify::verify(&chip, &lib, rule, 20).map_err(|e| e.to_string())?;
             println!("{}: {} of {} combinations pass", chip.name, r.passed, r.combinations);
+            if r.failed > r.failures.len() {
+                println!(
+                    "  showing {} of {} failures, spread over all of them",
+                    r.failures.len(),
+                    r.failed
+                );
+            }
             for f in &r.failures {
                 let values: Vec<String> = f
                     .values
