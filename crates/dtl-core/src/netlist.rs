@@ -767,6 +767,7 @@ impl Ctx<'_> {
             id,
             label: String::new(),
             position: Vec2::default(),
+            rotation: 0,
             output_pin_colour_info: Vec::new(),
             internal_data: builtins::default_internal_data(desc.chip_type),
         });

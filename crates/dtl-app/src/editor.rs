@@ -59,8 +59,8 @@ pub struct PinGeom {
     pub colour: PinColour,
     /// Element that owns the pin.
     pub owner: Element,
-    /// True for pins on the left edge of their chip.
-    pub on_left: bool,
+    /// Direction the pin faces, away from its chip (a unit axis vector).
+    pub dir: Vec2,
 }
 
 /// Layout of a dev pin's parts.
@@ -99,23 +99,54 @@ pub fn dev_pin_geom(pos: Vec2, is_input: bool, width: TritCount) -> DevPinGeom {
     }
 }
 
-/// Positions of a subchip's pins: `(pin, centre)` for inputs then outputs.
-pub fn subchip_pin_positions(desc: &ChipDescription, centre: Vec2) -> Vec<(&PinDescription, Vec2, bool)> {
+/// Turns `v` clockwise by `quarters` quarter turns (world y points up).
+pub fn rotate(v: Vec2, quarters: u8) -> Vec2 {
+    match quarters % 4 {
+        1 => vec2(v.y, -v.x),
+        2 => -v,
+        3 => vec2(-v.y, v.x),
+        _ => v,
+    }
+}
+
+/// A subchip's pins: `(pin, position, is_input, outward direction)`,
+/// inputs then outputs, for a chip centred at `centre` and turned
+/// `rotation` quarter turns clockwise.
+pub fn subchip_pin_positions(
+    desc: &ChipDescription,
+    centre: Vec2,
+    rotation: u8,
+) -> Vec<(&PinDescription, Vec2, bool, Vec2)> {
     let h = desc.size.y;
     let w = desc.size.x;
     let mut out = Vec::with_capacity(desc.input_pins.len() + desc.output_pins.len());
     for (p, y) in desc.input_pins.iter().zip(builtins::pin_offsets(&desc.input_pins, h)) {
-        out.push((p, centre + vec2(-w / 2.0, y), true));
+        out.push((
+            p,
+            centre + rotate(vec2(-w / 2.0, y), rotation),
+            true,
+            rotate(vec2(-1.0, 0.0), rotation),
+        ));
     }
     for (p, y) in desc.output_pins.iter().zip(builtins::pin_offsets(&desc.output_pins, h)) {
-        out.push((p, centre + vec2(w / 2.0, y), false));
+        out.push((
+            p,
+            centre + rotate(vec2(w / 2.0, y), rotation),
+            false,
+            rotate(vec2(1.0, 0.0), rotation),
+        ));
     }
     out
 }
 
-/// Bounds of a subchip body.
-pub fn body_rect(desc: &ChipDescription, centre: Vec2) -> Rect {
-    Rect::from_center_size(pos2(centre.x, centre.y), vec2(desc.size.x, desc.size.y))
+/// Bounds of a subchip body (width and height swap on quarter turns).
+pub fn body_rect(desc: &ChipDescription, centre: Vec2, rotation: u8) -> Rect {
+    let size = if rotation % 2 == 1 {
+        vec2(desc.size.y, desc.size.x)
+    } else {
+        vec2(desc.size.x, desc.size.y)
+    };
+    Rect::from_center_size(pos2(centre.x, centre.y), size)
 }
 
 /// An empty chip ready to be edited.
@@ -257,16 +288,12 @@ impl Editor {
                 name: p.name.clone(),
                 colour: p.colour,
                 owner: Element::DevPin(p.id),
-                on_left: !is_input,
+                dir: vec2(if is_input { 1.0 } else { -1.0 }, 0.0),
             });
         }
         for s in &self.chip.sub_chips {
             let Some(desc) = lib.get(&s.name) else { continue };
-            for (p, pos, is_input) in subchip_pin_positions(desc, v(s.position)) {
-                // A bus origin's input is hidden: it is fed by the bus wire.
-                if is_input && desc.chip_type.is_bus_origin() && p.name.ends_with("(Hidden)") {
-                    // still connectable
-                }
+            for (p, pos, is_input, dir) in subchip_pin_positions(desc, v(s.position), s.rotation) {
                 let colour = s
                     .output_pin_colour_info
                     .iter()
@@ -280,7 +307,7 @@ impl Editor {
                     name: p.name.clone(),
                     colour,
                     owner: Element::SubChip(s.id),
-                    on_left: is_input,
+                    dir,
                 });
             }
         }
@@ -293,7 +320,7 @@ impl Editor {
             Element::SubChip(id) => {
                 let s = self.subchip(id)?;
                 let desc = lib.get(&s.name)?;
-                Some(body_rect(desc, v(s.position)))
+                Some(body_rect(desc, v(s.position), s.rotation))
             }
             Element::DevPin(id) => {
                 let (p, is_input) = self.dev_pin(id)?;
@@ -353,10 +380,40 @@ impl Editor {
             id,
             label: String::new(),
             position: dv(pos),
+            rotation: 0,
             output_pin_colour_info: Vec::new(),
             internal_data,
         });
         id
+    }
+
+    /// Sets a subchip's rotation (quarter turns clockwise).
+    pub fn set_rotation(&mut self, id: i32, rotation: u8) {
+        if let Some(s) = self.chip.sub_chips.iter_mut().find(|s| s.id == id) {
+            s.rotation = rotation % 4;
+        }
+    }
+
+    /// Turns the selected subchips a quarter turn (clockwise or not).
+    /// Returns true if anything turned.
+    pub fn rotate_selection(&mut self, clockwise: bool) -> bool {
+        let ids: Vec<i32> = self
+            .selection
+            .iter()
+            .filter_map(|e| match e {
+                Element::SubChip(id) => Some(*id),
+                Element::DevPin(_) => None,
+            })
+            .collect();
+        if ids.is_empty() {
+            return false;
+        }
+        self.checkpoint();
+        let step = if clockwise { 1 } else { 3 };
+        for s in self.chip.sub_chips.iter_mut().filter(|s| ids.contains(&s.id)) {
+            s.rotation = (s.rotation + step) % 4;
+        }
+        true
     }
 
     /// Adds a dev pin and returns its id.

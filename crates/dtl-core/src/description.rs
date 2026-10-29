@@ -228,6 +228,9 @@ pub struct SubChipDescription {
     pub label: String,
     /// Centre of the chip.
     pub position: Vec2,
+    /// Quarter turns clockwise, 0 to 3. Only changes how the chip is drawn.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub rotation: u8,
     /// Per-pin colour overrides.
     #[serde(default)]
     pub output_pin_colour_info: Vec<OutputPinColourInfo>,
@@ -269,6 +272,10 @@ pub struct WireDescription {
     /// Path, from source to target.
     #[serde(default)]
     pub points: Vec<Vec2>,
+}
+
+fn is_zero(v: &u8) -> bool {
+    *v == 0
 }
 
 fn minus_one() -> i32 {

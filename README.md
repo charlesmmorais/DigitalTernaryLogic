@@ -75,6 +75,7 @@ claude mcp add digital-ternary-logic -- <path>/target/release/dtl-mcp --project 
 | Delete | Delete / Backspace, or right-click → Delete |
 | Undo / redo | Ctrl+Z / Ctrl+Y |
 | Duplicate | Ctrl+D |
+| Rotate | R (clockwise), Shift+R (counter-clockwise): the selection, or the chip being placed |
 | Save chip | Ctrl+S |
 | Pan / zoom | middle or right drag / mouse wheel |
 | Menu | Esc or the MENU button |

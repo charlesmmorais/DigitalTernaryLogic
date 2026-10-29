@@ -75,6 +75,7 @@ impl Builder {
             id,
             label: String::new(),
             position: Vec2::default(),
+            rotation: 0,
             output_pin_colour_info: Vec::new(),
             internal_data: None,
         });

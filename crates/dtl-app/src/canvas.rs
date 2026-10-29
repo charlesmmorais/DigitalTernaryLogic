@@ -106,6 +106,8 @@ pub struct Placing {
     pub name: String,
     /// When placing a bus terminus: the id of its origin.
     pub bus_origin: Option<i32>,
+    /// Quarter turns clockwise.
+    pub rotation: u8,
 }
 
 /// A wire being drawn.
@@ -169,9 +171,24 @@ fn wire_thickness(width: TritCount) -> f32 {
 }
 
 fn pin_hit(p: &PinGeom, m: Vec2) -> bool {
-    let h = dtl_core::builtins::pin_height(p.width) / 2.0;
+    let h = (dtl_core::builtins::pin_height(p.width) / 2.0).max(PIN_RADIUS * 1.3);
     let r = PIN_RADIUS * 1.3;
-    (m.x - p.pos.x).abs() <= r && (m.y - p.pos.y).abs() <= h.max(r)
+    // Pins on left/right edges are tall; on top/bottom edges, wide.
+    let (hx, hy) = if p.dir.x.abs() > 0.5 { (r, h) } else { (h, r) };
+    (m.x - p.pos.x).abs() <= hx && (m.y - p.pos.y).abs() <= hy
+}
+
+/// How a label next to a pin facing `dir` is anchored.
+fn label_anchor(dir: Vec2) -> Align2 {
+    if dir.x > 0.5 {
+        Align2::LEFT_CENTER
+    } else if dir.x < -0.5 {
+        Align2::RIGHT_CENTER
+    } else if dir.y > 0.5 {
+        Align2::CENTER_BOTTOM
+    } else {
+        Align2::CENTER_TOP
+    }
 }
 
 /// Which trit of a dev pin display is under `m` (index 0 = least significant).
@@ -213,7 +230,7 @@ pub fn hit_test(s: &Session, m: Vec2, pins: &[PinGeom], paths: &[Vec<Vec2>]) -> 
     }
     for sub in ed.chip.sub_chips.iter().rev() {
         if let Some(desc) = s.project.library.get(&sub.name)
-            && body_rect(desc, v(sub.position)).contains(pos2(m.x, m.y))
+            && body_rect(desc, v(sub.position), sub.rotation).contains(pos2(m.x, m.y))
         {
             return Some(Hit::SubChip(sub.id));
         }
@@ -381,9 +398,9 @@ pub fn show(s: &mut Session, ui: &mut Ui) {
         draw_label(
             &painter,
             &s.canvas.cam,
-            p.pos + vec2(if p.on_left { -0.15 } else { 0.15 }, 0.0),
+            p.pos + p.dir * 0.15,
             &p.name,
-            !p.on_left,
+            label_anchor(p.dir),
         );
     }
 
@@ -416,6 +433,9 @@ fn on_press(
         Mode::Placing(p) => {
             let pos = if snapping { snap(m) } else { m };
             let placed = s.place(&p.name, pos, p.bus_origin);
+            if let Some(id) = placed {
+                s.editor.set_rotation(id, p.rotation);
+            }
             match placed {
                 Some(id) if lib.get(&p.name).is_some_and(|d| d.chip_type.is_bus_origin()) => {
                     let terminus = lib
@@ -426,6 +446,7 @@ fn on_press(
                         s.canvas.mode = Mode::Placing(Placing {
                             name: t,
                             bus_origin: Some(id),
+                            rotation: p.rotation,
                         });
                     }
                 }
@@ -433,6 +454,7 @@ fn on_press(
                     s.canvas.mode = Mode::Placing(Placing {
                         name: p.name,
                         bus_origin: None,
+                        rotation: p.rotation,
                     })
                 }
                 Some(_) => {}
@@ -555,6 +577,16 @@ fn handle_keys(s: &mut Session, ui: &Ui, hit: &Option<Hit>) {
             }
         }
     }
+    // R turns the chip being placed, or the selected chips, a quarter turn
+    // clockwise; Shift+R turns them back.
+    let (rotate, back) = ui.input(|i| (i.key_pressed(Key::R) && !i.modifiers.command, i.modifiers.shift));
+    if rotate {
+        if let Mode::Placing(p) = &mut s.canvas.mode {
+            p.rotation = (p.rotation + if back { 3 } else { 1 }) % 4;
+        } else {
+            s.editor.rotate_selection(!back);
+        }
+    }
     if esc {
         match s.canvas.mode {
             Mode::Idle if s.editor.selection.is_empty() => s.menus.open_pause(),
@@ -664,13 +696,8 @@ fn text(p: &Painter, cam: &Camera, pos: Vec2, anchor: Align2, s: &str, size: f32
     }
 }
 
-fn draw_label(p: &Painter, cam: &Camera, pos: Vec2, s: &str, left_aligned: bool) {
+fn draw_label(p: &Painter, cam: &Camera, pos: Vec2, s: &str, anchor: Align2) {
     let px = cam.len(0.2).clamp(9.0, 22.0);
-    let anchor = if left_aligned {
-        Align2::LEFT_CENTER
-    } else {
-        Align2::RIGHT_CENTER
-    };
     let galley = p.layout_no_wrap(s.to_string(), FontId::monospace(px), Color32::WHITE);
     let r = anchor
         .anchor_size(cam.to_screen(pos), galley.size())
@@ -716,13 +743,19 @@ fn draw_wires(
     }
 }
 
-fn draw_pin(p: &Painter, cam: &Camera, pos: Vec2, width: TritCount, highlight: bool) {
+/// Draws a pin; `dir` is the way it faces (multi-trit pins run along the edge).
+fn draw_pin(p: &Painter, cam: &Camera, pos: Vec2, width: TritCount, dir: Vec2, highlight: bool) {
     let col = if highlight { theme::PIN_HIGHLIGHT } else { theme::PIN };
     if width == TritCount::T1 {
         p.circle_filled(cam.to_screen(pos), cam.len(PIN_RADIUS), col);
     } else {
         let h = dtl_core::builtins::pin_height(width);
-        let r = Rect::from_center_size(pos2(pos.x, pos.y), vec2(PIN_RADIUS * 2.0, h));
+        let size = if dir.x.abs() > 0.5 {
+            vec2(PIN_RADIUS * 2.0, h)
+        } else {
+            vec2(h, PIN_RADIUS * 2.0)
+        };
+        let r = Rect::from_center_size(pos2(pos.x, pos.y), size);
         p.rect_filled(
             cam.rect(r),
             CornerRadius::same(cam.len(PIN_RADIUS).min(120.0) as u8),
@@ -736,7 +769,7 @@ fn draw_subchips(p: &Painter, s: &Session, sim: &Simulator, lib: &ChipLibrary, h
     for sub in &s.editor.chip.sub_chips {
         let Some(desc) = lib.get(&sub.name) else { continue };
         let centre = v(sub.position);
-        let rect = body_rect(desc, centre);
+        let rect = body_rect(desc, centre, sub.rotation);
         let srect = cam.rect(rect);
         let selected = s.editor.selection.contains(&Element::SubChip(sub.id));
         if selected {
@@ -822,23 +855,18 @@ fn draw_subchips(p: &Painter, s: &Session, sim: &Simulator, lib: &ChipLibrary, h
                 Color32::from_gray(220),
             );
         }
-        for (pin, pos, is_input) in editor::subchip_pin_positions(desc, centre) {
+        for (pin, pos, is_input, dir) in editor::subchip_pin_positions(desc, centre, sub.rotation) {
             if is_input && desc.chip_type.is_bus_origin() || (!is_input && desc.chip_type.is_bus_terminus()) {
                 continue;
             }
             let highlight = matches!(hit, Some(Hit::Pin(h)) if h.address == PinAddress::new(sub.id, pin.id));
-            draw_pin(p, cam, pos, pin.trit_count, highlight);
+            draw_pin(p, cam, pos, pin.trit_count, dir, highlight);
             if s.project.description.prefs_chip_pin_names_display_mode == 0 {
-                let off = if is_input { -0.15 } else { 0.15 };
                 text(
                     p,
                     cam,
-                    pos + vec2(off, 0.0),
-                    if is_input {
-                        Align2::RIGHT_CENTER
-                    } else {
-                        Align2::LEFT_CENTER
-                    },
+                    pos + dir * 0.15,
+                    label_anchor(dir),
                     &pin.name,
                     0.16,
                     Color32::from_gray(230),
@@ -1073,7 +1101,8 @@ fn draw_dev_pins(p: &Painter, s: &Session, sim: &Simulator, hit: &Option<Hit>) {
             }
         }
         let highlight = matches!(hit, Some(Hit::Pin(h)) if h.address == PinAddress::dev_pin(pin.id));
-        draw_pin(p, cam, g.pin, pin.trit_count, highlight);
+        let facing = vec2(if is_input { 1.0 } else { -1.0 }, 0.0);
+        draw_pin(p, cam, g.pin, pin.trit_count, facing, highlight);
         if let Some(t) = dev_value_text(state, pin.trit_count, pin.value_display_mode) {
             text(
                 p,
@@ -1088,12 +1117,12 @@ fn draw_dev_pins(p: &Painter, s: &Session, sim: &Simulator, hit: &Option<Hit>) {
         let show_name = names == 0
             || (names == 1 && (hovered_handle || matches!(hit, Some(Hit::DevToggle(id, _)) if *id == pin.id)));
         if show_name {
-            let (pos, left) = if is_input {
-                (vec2(g.handle.min.x - 0.08, g.centre.y), false)
+            let (pos, anchor) = if is_input {
+                (vec2(g.handle.min.x - 0.08, g.centre.y), Align2::RIGHT_CENTER)
             } else {
-                (vec2(g.handle.max.x + 0.08, g.centre.y), true)
+                (vec2(g.handle.max.x + 0.08, g.centre.y), Align2::LEFT_CENTER)
             };
-            draw_label(p, cam, pos, &pin.name, left);
+            draw_label(p, cam, pos, &pin.name, anchor);
         }
     }
 }
@@ -1122,13 +1151,13 @@ fn draw_mode_overlay(
                     );
                     p.rect_filled(cam.rect(g.handle), CornerRadius::same(2), theme::HANDLE_HIGHLIGHT);
                 } else {
-                    let r = body_rect(desc, pos);
+                    let r = body_rect(desc, pos, pl.rotation);
                     let mut fill = theme::from_desc(desc.colour);
                     fill = Color32::from_rgba_unmultiplied(fill.r(), fill.g(), fill.b(), 170);
                     p.rect_filled(cam.rect(r), CornerRadius::ZERO, fill);
                     text(p, cam, pos, Align2::CENTER_CENTER, &desc.name, 0.25, Color32::WHITE);
-                    for (pin, pp, _) in editor::subchip_pin_positions(desc, pos) {
-                        draw_pin(p, cam, pp, pin.trit_count, false);
+                    for (pin, pp, _, dir) in editor::subchip_pin_positions(desc, pos, pl.rotation) {
+                        draw_pin(p, cam, pp, pin.trit_count, dir, false);
                     }
                 }
             }

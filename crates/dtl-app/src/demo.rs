@@ -147,6 +147,12 @@ pub fn session() -> Option<Session> {
     s.runner.lock().sim.set_dev_input(n, PinState::from_value(7, 3));
     let _ = s.place("CLOCK", vec2(-1.0, 3.0), None)?;
     let _ = s.place("LED", vec2(1.0, 3.0), None)?;
+    // DTL_DEMO_ROTATE=1 turns the gates and the splitter, to check rotated drawing.
+    if std::env::var_os("DTL_DEMO_ROTATE").is_some() {
+        s.editor.set_rotation(min, 1);
+        s.editor.set_rotation(neg, 2);
+        s.editor.set_rotation(split, 3);
+    }
     s.editor.dirty = false;
     s.canvas.fit_pending = true;
     Some(s)

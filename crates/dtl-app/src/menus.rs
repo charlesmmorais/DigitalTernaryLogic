@@ -98,6 +98,7 @@ fn start_placing(s: &mut Session, name: &str) {
     s.canvas.mode = Mode::Placing(Placing {
         name: name.to_string(),
         bus_origin: None,
+        rotation: 0,
     });
 }
 
@@ -890,6 +891,15 @@ fn subchip_menu(s: &mut Session, ui: &mut Ui, id: i32, target: &mut Option<Hit>)
             }
         });
     }
+    ui.horizontal(|ui| {
+        ui.label("Rotate");
+        for (label, clockwise) in [("\u{21bb} R", true), ("\u{21ba} Shift+R", false)] {
+            if ui.button(label).clicked() {
+                s.editor.selection = vec![Element::SubChip(id)];
+                s.editor.rotate_selection(clockwise);
+            }
+        }
+    });
     ui.separator();
     if ui.button("Delete").clicked() {
         s.editor.selection = vec![Element::SubChip(id)];
