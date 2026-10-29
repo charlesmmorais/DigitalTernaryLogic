@@ -83,7 +83,7 @@ async fn lists_builtin_chips() {
     let r = call(&c, "list_chips", json!({})).await;
     let chips = structured(&r)["chips"].as_array().unwrap();
     let min = chips.iter().find(|c| c["name"] == "MIN").unwrap();
-    assert_eq!(min["signature"], "MIN(\"IN B\", \"IN A\") -> OUT");
+    assert_eq!(min["signature"], "MIN(A, B) -> OUT");
     assert!(chips.iter().all(|c| c["kind"] == "builtin"));
 }
 
@@ -192,6 +192,7 @@ async fn save_use_export_and_delete() {
     let r = call(&c, "save_circuit", json!({ "source": TNAND, "project": "Lab" })).await;
     assert_eq!(r.is_error, None, "{}", text(&r));
     assert_eq!(structured(&r)["saved"][0], "TNAND");
+    assert_eq!(structured(&r)["project"], "Lab");
     assert!(dir.join("Lab/Circuits/TNAND.dtl").is_file());
     assert!(dir.join("Lab/Chips/TNAND.json").is_file());
 

@@ -472,6 +472,8 @@ pub async fn test_circuit(
 /// Result of saving a circuit.
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct SaveResult {
+    /// Project the chips were saved into.
+    pub project: String,
     /// Chips added to (or replaced in) the project library.
     pub saved: Vec<String>,
     /// The `.dtl` file written in the project's Circuits folder.
@@ -516,7 +518,9 @@ pub async fn save_circuit(
             .map_err(|_| ToolError::user(format!("cannot save chip {name}")))?;
         saved.push(name);
     }
+    let project = dir.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
     Ok(Json(SaveResult {
+        project,
         saved,
         file: format!("Circuits/{file_name}"),
     }))

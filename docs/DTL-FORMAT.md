@@ -5,8 +5,9 @@ is meant to be written by people and by AI models. A `.dtl` file holds logic
 only: ids, positions, sizes and wire paths are generated when it is imported.
 
 This document is the complete reference. If you are an AI model asked to build
-a circuit, read it all, write a `.dtl` file, then run `dtl check` and
-`dtl table` (see [Workflow](#workflow)) and fix what they report.
+a circuit, read it all, write a `.dtl` file, then check and test it with
+the MCP tools `check_circuit` and `truth_table` / `test_circuit` (or the `dtl`
+command line, see [Workflow](#workflow)) and fix what they report.
 
 ## 1. Values
 
@@ -71,7 +72,7 @@ end
 - Names are case-sensitive for signals and case-insensitive for chips. Chip and
   pin names are stored in upper case.
 - A name that is not a plain identifier (letters, digits, `_`) must be quoted:
-  `"IN A"`, `"OUT 2"`, `"3-STATE BUFFER"`.
+  `"PIXEL IN"`, `"OUT 2"`, `"3-STATE BUFFER"`.
 - Statements end at the end of the line. Inside `( )` and `[ ]` you may break
   lines freely.
 
@@ -115,7 +116,7 @@ Q = q
 ### Arguments
 
 Arguments are positional, in the order of the chip's input pins (see
-`dtl chips`), or named with `PIN=signal`. `_` leaves an input unconnected.
+`list_chips` or `dtl chips`), or named with `PIN=signal`. `_` leaves an input unconnected.
 
 ```text
 b = "3-STATE BUFFER"(DATA, EN)          # positional
@@ -153,7 +154,7 @@ trit. Aliases in parentheses.
 
 | Chip | Inputs | Outputs | Notes |
 | --- | --- | --- | --- |
-| `MIN`, `MAX` | `"IN B"`, `"IN A"` | `OUT` | |
+| `MIN`, `MAX` | `A`, `B` | `OUT` | |
 | `NEG`, `PTI`, `NTI` | `IN` | `OUT` | |
 | `"3-STATE BUFFER"` (`TRISTATE`) | `IN`, `ENABLE` | `OUT` | passes IN when ENABLE = +1, else disconnected |
 | `CLOCK` | — | `CLK` | +1 / -1, speed set in the app |
@@ -209,6 +210,21 @@ multiplexer: when each `cond` is +1 or -1 and exactly one is +1, the result is
 the matching `v`.
 
 ## 7. Workflow
+
+The same steps are available as MCP tools (server `dtl-mcp`) and as the `dtl`
+command line:
+
+| Step | MCP tool | Command line |
+| --- | --- | --- |
+| What can I use? | `list_chips` | `dtl chips -p MyProject` |
+| Validate | `check_circuit` | `dtl check adder.dtl -p MyProject` |
+| All input combinations | `truth_table` | `dtl table adder.dtl FULL_ADD` |
+| Chosen cases, sequential circuits | `test_circuit` | — |
+| Save into the project | `save_circuit` | `dtl import adder.dtl -p MyProject` |
+| A project chip as text | `get_chip` | `dtl export FULL_ADD -p MyProject` |
+| Projects | `list_projects`, `create_project` | `dtl projects`, `dtl new MyProject` |
+
+Command-line examples:
 
 ```bash
 dtl chips -p MyProject            # what can I use? (built-ins + project chips)

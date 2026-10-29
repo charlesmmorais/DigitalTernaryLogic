@@ -115,7 +115,7 @@ fn gate2(t: ChipType, colour: Colour) -> ChipDescription {
         t,
         Vec2::new(snap(GRID * 8.0), GRID * 4.0),
         colour,
-        vec![p1("IN B", 0), p1("IN A", 1)],
+        vec![p1("A", 1), p1("B", 0)],
         vec![p1("OUT", 2)],
     )
 }

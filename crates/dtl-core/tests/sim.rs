@@ -105,7 +105,7 @@ fn read(sim: &Simulator, pin: PinAddress) -> i32 {
     sim.pin_state(sim.root(), pin).map_or(99, |s| s.value(6))
 }
 
-/// MIN gate pin addresses: inputs IN B (0), IN A (1), output OUT (2).
+/// MIN gate pin ids: inputs A (1) and B (0), output OUT (2).
 const IN_B: i32 = 0;
 const IN_A: i32 = 1;
 

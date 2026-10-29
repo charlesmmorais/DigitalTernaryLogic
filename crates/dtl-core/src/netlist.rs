@@ -735,7 +735,9 @@ impl Ctx<'_> {
         let Some(desc) = lookup_chip(self.lib, chip_name) else {
             self.errors.push(err(
                 line,
-                format!("unknown chip '{chip_name}'. Run `dtl chips` to list the library"),
+                format!(
+                    "unknown chip '{chip_name}'; see the available chips with list_chips (MCP) or `dtl chips` (CLI)"
+                ),
             ));
             return None;
         };
