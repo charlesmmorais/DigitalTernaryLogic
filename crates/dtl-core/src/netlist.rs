@@ -1435,6 +1435,11 @@ fn snap(v: Vec2) -> Vec2 {
     Vec2::new((v.x / GRID).round() * GRID, (v.y / GRID).round() * GRID)
 }
 
+/// Names of the chips defined in `src` (upper case), without compiling them.
+pub fn chip_names(src: &str) -> Result<Vec<String>, DtlError> {
+    Ok(parse(src)?.into_iter().map(|c| c.name.trim().to_uppercase()).collect())
+}
+
 /// Compiles every chip in `src`. Later chips may use earlier ones. On
 /// success, returns the chips in file order; otherwise every error found.
 pub fn compile(src: &str, lib: &ChipLibrary) -> Result<Vec<ChipDescription>, Vec<DtlError>> {

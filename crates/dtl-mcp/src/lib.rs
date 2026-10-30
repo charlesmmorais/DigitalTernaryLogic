@@ -643,13 +643,9 @@ pub async fn save_circuit(
     let circuits = dir.join("Circuits");
     std::fs::create_dir_all(&circuits).map_err(|_| ToolError::user("cannot create the Circuits folder"))?;
     std::fs::write(circuits.join(&file_name), &source).map_err(|_| ToolError::user("cannot write the circuit file"))?;
-    let mut saved = Vec::new();
-    for c in chips {
-        let name = c.name.clone();
-        proj.save_chip(c)
-            .map_err(|_| ToolError::user(format!("cannot save chip {name}")))?;
-        saved.push(name);
-    }
+    let saved = proj
+        .save_chips_from_file(chips, &base)
+        .map_err(|_| ToolError::user("cannot save the chips into the project"))?;
     let project = dir.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
     Ok(Json(SaveResult {
         project,

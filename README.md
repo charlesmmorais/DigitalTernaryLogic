@@ -75,6 +75,8 @@ claude mcp add digital-ternary-logic -- <path>/target/release/dtl-mcp --project 
 | Action | How |
 | --- | --- |
 | Place a chip | click it in the bottom bar, then click the canvas (Shift keeps placing) |
+| Find a chip | type part of its name in the bottom bar's search field, then click it or press Enter |
+| Tidy the bottom bar | MENU → Organize Bottom Bar: imported chips are grouped by their `.dtl` file |
 | Wire | click a pin, click to add bends, click the target pin (Shift: straight) |
 | Branch a wire | click an existing wire |
 | Toggle an input | click it (Shift+click goes backwards: +1 → 0 → -1) |

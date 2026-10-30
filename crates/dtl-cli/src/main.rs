@@ -24,6 +24,7 @@ USAGE:
   dtl import <file.dtl>... -p <project>     Compile and save the chips into a project
   dtl export <CHIP> -p <project>            Print a project chip as .dtl text
   dtl new    <project>                      Create a project (with its Circuits folder)
+  dtl organize -p <project>                 Group bottom-bar chips by their .dtl file
   dtl projects                              List projects
 
 <project> is a project name (looked up in the default projects folder) or a
@@ -221,13 +222,24 @@ fn run(raw: &[String]) -> Result<(), String> {
         "import" => {
             let spec = args.project.as_deref().ok_or("import needs -p <project>")?;
             let mut project = load_project(spec)?;
+            // Check every file first, so nothing is saved if one fails.
             let mut lib = project.library.clone();
-            let chips =
-                compile_files(&args.positional, &mut lib).map_err(|()| "import failed; nothing saved".to_string())?;
-            for c in chips {
-                let name = c.name.clone();
-                project.save_chip(c).map_err(|e| format!("saving {name}: {e}"))?;
-                println!("saved {name}");
+            compile_files(&args.positional, &mut lib).map_err(|()| "import failed; nothing saved".to_string())?;
+            for file in &args.positional {
+                let mut lib = project.library.clone();
+                let chips = compile_files(std::slice::from_ref(file), &mut lib)
+                    .map_err(|()| format!("import of {file} failed"))?;
+                let group = Path::new(file)
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("CIRCUITS")
+                    .to_string();
+                let names = project
+                    .save_chips_from_file(chips, &group)
+                    .map_err(|e| format!("saving {file}: {e}"))?;
+                for name in names {
+                    println!("saved {name}");
+                }
             }
             Ok(())
         }
@@ -240,6 +252,17 @@ fn run(raw: &[String]) -> Result<(), String> {
                 return Err(format!("{name} is a built-in chip"));
             }
             print!("{}", netlist::to_text(chip, &project.library));
+            Ok(())
+        }
+        "organize" => {
+            let spec = args.project.as_deref().ok_or("organize needs -p <project>")?;
+            let mut project = load_project(spec)?;
+            let groups = project.organize_by_circuit_files().map_err(|e| e.to_string())?;
+            if groups.is_empty() {
+                println!("nothing to group: no .dtl files in Circuits");
+            } else {
+                println!("grouped by file: {}", groups.join(", "));
+            }
             Ok(())
         }
         "new" => {

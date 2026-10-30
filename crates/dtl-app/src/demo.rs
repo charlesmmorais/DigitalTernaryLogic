@@ -113,6 +113,9 @@ pub fn open_from_env() -> Option<Session> {
     {
         s.open_chip(c, Some(name));
     }
+    if let Ok(q) = std::env::var("DTL_SEARCH") {
+        s.menus.set_search(&q);
+    }
     s.canvas.fit_pending = true;
     Some(s)
 }

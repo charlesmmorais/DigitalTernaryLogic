@@ -460,3 +460,67 @@ fn old_projects_gain_new_builtins() {
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn chips_from_one_file_share_a_bottom_bar_group() {
+    let root = std::env::temp_dir().join(format!("dtl-test-groups-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let mut p = Project::create(&root, "Groups").expect("create");
+    let src = "chip ONE\n in A\n out Y\n Y = NEG(A)\nend\nchip TWO\n in A\n out Y\n Y = ONE(ONE(A))\nend\n";
+    let chips = dtl_core::netlist::compile(src, &p.library).expect("compile");
+    p.save_chips_from_file(chips, "pair").expect("save");
+    let d = &p.description;
+    assert!(d.starred_list.iter().any(|s| s.is_collection && s.name == "PAIR"));
+    assert!(
+        !d.starred_list
+            .iter()
+            .any(|s| !s.is_collection && (s.name == "ONE" || s.name == "TWO"))
+    );
+    let group = d.chip_collections.iter().find(|c| c.name == "PAIR").expect("group");
+    assert_eq!(group.chips, ["ONE", "TWO"]);
+
+    // A single-chip file goes to the shared CIRCUITS group.
+    let one = dtl_core::netlist::compile("chip SOLO\n in A\n out Y\n Y = A\nend\n", &p.library).expect("solo");
+    p.save_chips_from_file(one, "solo").expect("save solo");
+    assert!(
+        !p.description
+            .starred_list
+            .iter()
+            .any(|s| !s.is_collection && s.name == "SOLO")
+    );
+    let shared = p
+        .description
+        .chip_collections
+        .iter()
+        .find(|c| c.name == "CIRCUITS")
+        .expect("group");
+    assert!(shared.chips.iter().any(|n| n == "SOLO"));
+
+    // Organizing regroups chips saved one by one, using the Circuits files.
+    let loose = dtl_core::netlist::compile(
+        "chip L1\n in A\n out Y\n Y = A\nend\nchip L2\n in A\n out Y\n Y = A\nend\n",
+        &p.library,
+    )
+    .expect("loose");
+    for c in loose {
+        p.save_chip(c).expect("save loose");
+    }
+    std::fs::create_dir_all(p.dir().join("Circuits")).expect("dir");
+    std::fs::write(
+        p.dir().join("Circuits/loose.dtl"),
+        "chip L1\n in A\n out Y\n Y = A\nend\nchip L2\n in A\n out Y\n Y = A\nend\n",
+    )
+    .expect("write");
+    assert!(
+        p.organize_by_circuit_files()
+            .expect("organize")
+            .contains(&"LOOSE".to_string())
+    );
+    assert!(
+        !p.description
+            .starred_list
+            .iter()
+            .any(|s| !s.is_collection && s.name == "L1")
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}

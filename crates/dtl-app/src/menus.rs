@@ -16,6 +16,8 @@ const ROM_MAX: i32 = 265_720;
 /// Open menus and dialogs.
 #[derive(Default)]
 pub struct Menus {
+    /// Text typed in the bottom bar's chip search.
+    search: String,
     pause: bool,
     save: Option<SaveDialog>,
     library: Option<LibraryDialog>,
@@ -48,6 +50,11 @@ struct RomDialog {
 }
 
 impl Menus {
+    /// Pre-fills the chip search (development self-check).
+    pub fn set_search(&mut self, text: &str) {
+        self.search = text.to_string();
+    }
+
     /// Opens the pause (Esc) menu.
     pub fn open_pause(&mut self) {
         self.pause = !self.pause;
@@ -172,35 +179,116 @@ pub fn bottom_bar(s: &mut Session, ui: &mut Ui) {
                 ui.menu_button(RichText::new("MENU").strong(), |ui| {
                     menu_items(s, ui);
                 });
+                let field = ui.add(
+                    egui::TextEdit::singleline(&mut s.menus.search)
+                        .hint_text("find chip\u{2026}")
+                        .desired_width(130.0),
+                );
+                chip_search(s, ui, &field);
                 ui.separator();
-                let starred = s.project.description.starred_list.clone();
-                for item in starred {
-                    if item.is_collection {
-                        let chips = s
-                            .project
-                            .description
-                            .chip_collections
-                            .iter()
-                            .find(|c| c.name == item.name)
-                            .map(|c| c.chips.clone())
-                            .unwrap_or_default();
-                        ui.menu_button(format!("\u{25b4} {}", item.name), |ui| {
-                            if chips.is_empty() {
-                                ui.label(RichText::new("(empty)").weak());
+                // The mouse wheel over the bar scrolls it sideways.
+                if ui.rect_contains_pointer(ui.max_rect()) {
+                    ui.input_mut(|i| {
+                        if i.smooth_scroll_delta.x == 0.0 {
+                            i.smooth_scroll_delta = egui::vec2(i.smooth_scroll_delta.y, 0.0);
+                        }
+                    });
+                }
+                egui::ScrollArea::horizontal().id_salt("starred").show(ui, |ui| {
+                    ui.horizontal(|ui| starred_items(s, ui));
+                });
+            });
+        });
+}
+
+fn starred_items(s: &mut Session, ui: &mut Ui) {
+    {
+        {
+            let starred = s.project.description.starred_list.clone();
+            for item in starred {
+                if item.is_collection {
+                    let chips = s
+                        .project
+                        .description
+                        .chip_collections
+                        .iter()
+                        .find(|c| c.name == item.name)
+                        .map(|c| c.chips.clone())
+                        .unwrap_or_default();
+                    ui.menu_button(format!("\u{25b4} {}", item.name), |ui| {
+                        if chips.is_empty() {
+                            ui.label(RichText::new("(empty)").weak());
+                        }
+                        for c in chips {
+                            if ui.button(&c).clicked() {
+                                start_placing(s, &c);
+                                ui.close();
                             }
-                            for c in chips {
-                                if ui.button(&c).clicked() {
-                                    start_placing(s, &c);
-                                    ui.close();
-                                }
-                            }
-                        });
-                    } else if ui.button(&item.name).clicked() {
-                        start_placing(s, &item.name);
+                        }
+                    });
+                } else if ui.button(&item.name).clicked() {
+                    start_placing(s, &item.name);
+                }
+            }
+        }
+    }
+}
+
+/// Lists library chips whose name contains the search text, above the field.
+/// Clicking one (or Enter for the first) starts placing it.
+fn chip_search(s: &mut Session, ui: &Ui, field: &egui::Response) {
+    if field.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        s.menus.search.clear();
+    }
+    let query = s.menus.search.trim().to_uppercase();
+    if query.is_empty() {
+        return;
+    }
+    let mut matches: Vec<String> = s
+        .project
+        .library
+        .iter()
+        .filter(|c| !c.chip_type.is_bus_terminus() && c.name.to_uppercase().contains(&query))
+        .map(|c| c.name.clone())
+        .collect();
+    // Names that start with the text first, then alphabetical.
+    matches.sort_by_key(|n| (!n.to_uppercase().starts_with(&query), n.clone()));
+    let total = matches.len();
+    matches.truncate(15);
+    if field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+        if let Some(first) = matches.first().cloned() {
+            start_placing(s, &first);
+        }
+        s.menus.search.clear();
+        return;
+    }
+    let mut chosen = None;
+    egui::Area::new(egui::Id::unique("chip_search_results"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(field.rect.left_top())
+        .pivot(Align2::LEFT_BOTTOM)
+        .show(ui.ctx(), |ui| {
+            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                ui.set_min_width(220.0);
+                if matches.is_empty() {
+                    ui.label(RichText::new("no chip matches").weak());
+                }
+                for n in &matches {
+                    if ui.button(n).clicked() {
+                        chosen = Some(n.clone());
                     }
+                }
+                if total > matches.len() {
+                    ui.label(
+                        RichText::new(format!("\u{2026} {} more; type more letters", total - matches.len())).weak(),
+                    );
                 }
             });
         });
+    if let Some(n) = chosen {
+        start_placing(s, &n);
+        s.menus.search.clear();
+    }
 }
 
 fn menu_items(s: &mut Session, ui: &mut Ui) {
@@ -226,6 +314,14 @@ fn menu_items(s: &mut Session, ui: &mut Ui) {
     }
     if ui.button("Open Circuits Folder").clicked() {
         crate::circuits::open_folder(s);
+        ui.close();
+    }
+    if ui.button("Organize Bottom Bar").clicked() {
+        match s.project.organize_by_circuit_files() {
+            Ok(groups) if groups.is_empty() => s.notify("Nothing to group: no .dtl files in Circuits"),
+            Ok(groups) => s.notify(format!("Grouped by file: {}", groups.join(", "))),
+            Err(e) => s.notify(format!("Could not organize: {e}")),
+        }
         ui.close();
     }
     if ui.button("Preferences").clicked() {

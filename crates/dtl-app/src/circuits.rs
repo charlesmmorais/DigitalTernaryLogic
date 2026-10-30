@@ -116,12 +116,14 @@ pub fn poll(s: &mut Session) {
         } else {
             match netlist::compile(&src, &s.project.library) {
                 Ok(chips) => {
-                    for c in chips {
-                        let chip_name = c.name.clone();
-                        match s.project.save_chip(c) {
-                            Ok(()) => imported.push(chip_name),
-                            Err(e) => errors.push(format!("{name}: could not save {chip_name}: {e}")),
-                        }
+                    let group = path
+                        .file_stem()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or("CIRCUITS")
+                        .to_string();
+                    match s.project.save_chips_from_file(chips, &group) {
+                        Ok(names) => imported.extend(names),
+                        Err(e) => errors.push(format!("{name}: could not save: {e}")),
                     }
                 }
                 Err(es) => errors.extend(es.into_iter().map(|e| {

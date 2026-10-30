@@ -96,6 +96,8 @@ const PROJECT_FILE: &str = "ProjectDescription.json";
 const CHIPS_DIR: &str = "Chips";
 /// Name of the library collection that receives newly saved chips.
 pub const USER_COLLECTION: &str = "OTHER";
+/// Library group for chips imported one per file.
+pub const IMPORTED_COLLECTION: &str = "CIRCUITS";
 
 /// A loaded project: settings, library and folder.
 #[derive(Clone, Debug)]
@@ -311,6 +313,101 @@ impl Project {
         }
         self.library.insert(chip);
         self.save_description()
+    }
+
+    /// Saves the chips of one `.dtl` file into a library group shown as a
+    /// single bottom bar entry: a file with several chips gets a group named
+    /// after it (`group`), a single chip goes to the shared `CIRCUITS` group.
+    pub fn save_chips_from_file(&mut self, chips: Vec<ChipDescription>, group: &str) -> io::Result<Vec<String>> {
+        let names: Vec<String> = chips.iter().map(|c| c.name.clone()).collect();
+        for c in chips {
+            self.save_chip(c)?;
+        }
+        let group = if names.len() > 1 { group } else { IMPORTED_COLLECTION };
+        self.place_in_group(group, &names);
+        self.save_description()?;
+        Ok(names)
+    }
+
+    /// Puts chips into the library group `group` (created if needed), takes
+    /// them out of the default group and off the bottom bar as single
+    /// entries, and puts the group on the bottom bar.
+    pub fn place_in_group(&mut self, group: &str, names: &[String]) {
+        let group = group.trim().to_uppercase();
+        if group.is_empty()
+            || builtins::default_collections()
+                .iter()
+                .any(|(n, _)| n.eq_ignore_ascii_case(&group))
+        {
+            return;
+        }
+        let d = &mut self.description;
+        let is_member = |n: &String| names.iter().any(|m| m.eq_ignore_ascii_case(n));
+        for c in d.chip_collections.iter_mut().filter(|c| c.name == USER_COLLECTION) {
+            c.chips.retain(|n| !is_member(n));
+        }
+        match d.chip_collections.iter_mut().find(|c| c.name == group) {
+            Some(c) => {
+                for n in names {
+                    if !c.chips.iter().any(|x| x.eq_ignore_ascii_case(n)) {
+                        c.chips.push(n.clone());
+                    }
+                }
+            }
+            None => d.chip_collections.push(ChipCollection {
+                name: group.clone(),
+                chips: names.to_vec(),
+                is_toggled_open: false,
+            }),
+        }
+        d.starred_list.retain(|s| s.is_collection || !is_member(&s.name));
+        if !d.starred_list.iter().any(|s| s.is_collection && s.name == group) {
+            d.starred_list.push(StarredItem {
+                name: group,
+                is_collection: true,
+            });
+        }
+    }
+
+    /// Regroups the bottom bar by the `.dtl` files in the project's
+    /// `Circuits/` folder: a file with several chips becomes a group named
+    /// after it, single chips go to `CIRCUITS`. Returns the groups made.
+    pub fn organize_by_circuit_files(&mut self) -> io::Result<Vec<String>> {
+        let dir = self.dir.join("Circuits");
+        let mut files: Vec<PathBuf> = fs::read_dir(&dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("dtl")))
+            .collect();
+        files.sort();
+        let mut groups = Vec::new();
+        for f in files {
+            let Ok(src) = read_limited(&f) else { continue };
+            let Ok(names) = crate::netlist::chip_names(&src) else {
+                continue;
+            };
+            let names: Vec<String> = names
+                .into_iter()
+                .filter(|n| self.library.get(n).is_some_and(|c| c.chip_type == ChipType::Custom))
+                .collect();
+            let Some(stem) = f.file_stem().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            let group = match names.len() {
+                0 => continue,
+                1 => IMPORTED_COLLECTION,
+                _ => stem,
+            };
+            self.place_in_group(group, &names);
+            let group = group.to_uppercase();
+            if !groups.contains(&group) {
+                groups.push(group);
+            }
+        }
+        self.save_description()?;
+        Ok(groups)
     }
 
     /// Deletes a player chip, removes it from every chip that used it and
