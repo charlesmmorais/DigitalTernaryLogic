@@ -130,7 +130,8 @@ claude mcp add digital-ternary-logic -- <path>/target/release/dtl-mcp --project 
 Development self-check: `DTL_DEMO=1 DTL_SCREENSHOT=shot.bmp cargo run -p dtl-app`
 opens a sample circuit, saves a screenshot and exits. Other development
 variables: `DTL_OPEN=<project folder>` with `DTL_CHIP=<name>` opens a chip,
-`DTL_SEARCH=<text>` fills the bottom-bar search, `DTL_WINDOW=1280x800` sets
+`DTL_SEARCH=<text>` fills the bottom-bar search, `DTL_SCREENSHOT_FRAME=<n>`
+delays the screenshot, `DTL_WINDOW=1280x800` sets
 the window size, and `DTL_DEMO_ROTATE` / `DTL_DEMO_PRESS` vary the demo.
 
 On Windows a running `.exe` cannot be overwritten: close the app (and restart

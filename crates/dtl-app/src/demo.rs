@@ -20,6 +20,7 @@ use crate::editor::{Element, PinGeom};
 pub struct Screenshot {
     path: PathBuf,
     frame: u32,
+    at: u32,
     done: Arc<AtomicBool>,
     requested: bool,
 }
@@ -31,6 +32,11 @@ impl Screenshot {
         Some(Screenshot {
             path: PathBuf::from(path),
             frame: 0,
+            // DTL_SCREENSHOT_FRAME=<n> waits longer (default: frame 45).
+            at: std::env::var("DTL_SCREENSHOT_FRAME")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(45),
             done: Arc::new(AtomicBool::new(false)),
             requested: false,
         })
@@ -40,7 +46,7 @@ impl Screenshot {
     pub fn tick(&mut self, ctx: &egui::Context) {
         self.frame += 1;
         ctx.request_repaint();
-        if self.frame == 45 && !self.requested {
+        if self.frame == self.at && !self.requested {
             self.requested = true;
             let path = self.path.clone();
             let done = Arc::clone(&self.done);
@@ -53,7 +59,7 @@ impl Screenshot {
                 },
             )));
         }
-        if self.done.load(Ordering::SeqCst) || self.frame > 600 {
+        if self.done.load(Ordering::SeqCst) || self.frame > self.at.saturating_add(600) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
     }

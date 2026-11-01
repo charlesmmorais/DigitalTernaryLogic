@@ -190,6 +190,14 @@ trit. Aliases in parentheses.
 | `"RGB DISPLAY"` (`RGB_DISPLAY`) | `ADDRESS:6`, `RED:3`, `GREEN:3`, `BLUE:3`, `RESET`, `WRITE`, `REFRESH`, `CLOCK` | `"R OUT":3`, `"G OUT":3`, `"B OUT":3` | 27×27, 27 levels per channel |
 | `BUZZER` | `PITCH:6`, `VOLUME:3` | — | |
 
+**Display addresses.** For `DOT DISPLAY` and `RGB DISPLAY`, `ADDRESS` is
+`X + 27·Y`: the low 3 trits are the column X (-13 left … +13 right) and the
+high 3 trits the row Y (-13 **top** … +13 bottom), so `3-6TRIT(Y, X)` builds
+it. `WRITE` stores into a hidden buffer and `REFRESH` copies it to the
+screen, both when `CLOCK` rises to +1. Pixels start at 0 (grey on the RGB
+display). [`examples/bandeira.dtl`](../examples/bandeira.dtl) draws a picture
+from a ROM.
+
 Displays used inside a chip are shown on that chip's body automatically.
 Buses and the `IN-n`/`OUT-n` pin chips belong to the editor and cannot be used
 in text (declare pins with `in`/`out`).
