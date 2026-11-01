@@ -264,8 +264,9 @@ dtl organize -p MyProject         # group the bottom bar by .dtl file
 Errors look like `adder.dtl:12: error: width mismatch: …` and say how to fix
 the problem.
 
-**With the app open**, there is no need to import: save the file into the
-project's `Circuits/` folder (MENU → Open Circuits Folder). The app compiles
+**With the app open**, use MENU → Import .dtl… to pick a file anywhere, or
+save the file into the project's `Circuits/` folder (MENU → Open Circuits
+Folder). The app compiles
 it within a second and adds the chips to the library and bottom bar. If the
 file has errors, a window lists them; fix the file and save again.
 

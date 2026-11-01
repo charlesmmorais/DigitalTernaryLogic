@@ -113,6 +113,7 @@ claude mcp add digital-ternary-logic -- <path>/target/release/dtl-mcp --project 
 | Duplicate | Ctrl+D |
 | Rotate | R (clockwise), Shift+R (counter-clockwise): the selection, or the chip being placed |
 | Pin colour | right-click a pin → Colour; a chip's outputs: right-click it → Output colour |
+| Import a `.dtl` file | MENU → Import .dtl… (copies it into `Circuits/` and imports it) |
 | Export a chip as text | MENU → Export Chip as .dtl |
 | Save chip | Ctrl+S |
 | Pan / zoom | middle or right drag / mouse wheel |

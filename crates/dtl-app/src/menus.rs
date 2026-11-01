@@ -308,6 +308,10 @@ fn menu_items(s: &mut Session, ui: &mut Ui) {
         s.menus.library = Some(LibraryDialog::default());
         ui.close();
     }
+    if ui.button("Import .dtl…").clicked() {
+        ui.close();
+        crate::circuits::import_files(s);
+    }
     if ui.button("Export Chip as .dtl").clicked() {
         crate::circuits::export_current(s);
         ui.close();

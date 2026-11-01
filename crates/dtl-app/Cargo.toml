@@ -13,6 +13,7 @@ path = "src/main.rs"
 dtl-core.workspace = true
 eframe = "0.37"
 egui = "0.37"
+rfd = "0.17.2"
 serde_json.workspace = true
 
 [lints]

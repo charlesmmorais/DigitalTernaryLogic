@@ -178,6 +178,38 @@ pub fn export_current(s: &mut Session) {
     }
 }
 
+/// Asks for `.dtl` files and imports them: each is copied into the
+/// `Circuits/` folder (replacing a file with the same name) and imported on
+/// the next scan, with the usual error window and bottom-bar group.
+pub fn import_files(s: &mut Session) {
+    let Some(files) = rfd::FileDialog::new()
+        .set_title("Import .dtl circuits")
+        .add_filter("Ternary circuits", &["dtl"])
+        .pick_files()
+    else {
+        return;
+    };
+    let mut copied = 0;
+    for src in files {
+        let Some(name) = src.file_name().and_then(|n| n.to_str()).map(str::to_string) else {
+            continue;
+        };
+        let dest = s.circuits.dir().join(&name);
+        let same = std::fs::canonicalize(&src).ok() == std::fs::canonicalize(&dest).ok();
+        if !same && let Err(e) = std::fs::copy(&src, &dest) {
+            s.notify(format!("Could not import {name}: {e}"));
+            continue;
+        }
+        // Import it even if it looks unchanged: the user asked for it.
+        s.circuits.imported.remove(&name);
+        copied += 1;
+    }
+    if copied > 0 {
+        s.circuits.last_scan = None;
+        poll(s);
+    }
+}
+
 /// Opens the folder in the system file manager.
 pub fn open_folder(s: &mut Session) {
     let dir = s.circuits.dir().to_path_buf();
