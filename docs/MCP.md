@@ -46,7 +46,7 @@ folder the app uses).
 | `check_circuit` | Compiles `.dtl` text without saving; returns every error with its line, or the pins of each chip |
 | `truth_table` | Every input combination and the outputs (up to 6 input trits) |
 | `verify_circuit` | Checks a rule such as `S + 27*COUT == X + Y + CIN` for every input combination (up to 10 input trits) and lists the failures |
-| `test_circuit` | Runs input/expected-output cases in order on one simulation (state carries over, for sequential circuits) |
+| `test_circuit` | Runs input/expected-output cases in order on one simulation (state carries over, for sequential circuits). With `clock` set to the clock input, each case is one full clock cycle (-1, 0, +1, 0) |
 | `save_circuit` | Saves the chips into the project and writes the source to `Circuits/` |
 | `get_chip` | A project chip as `.dtl` text, ready to edit |
 | `delete_chip` | Removes a project chip |
@@ -67,6 +67,13 @@ read the reference → list chips → write → check → test → save.
 `save_circuit` writes the source into the project's `Circuits/` folder. If the
 app has that project open, it imports the chips within a second. Otherwise
 they are in the library the next time the project opens.
+
+## Updating the server
+
+A client keeps the server process running. After rebuilding `dtl-mcp`, restart
+the client (for the Claude app, quit and reopen it) so it starts the new
+binary; until then, tool calls still run the old one. On Windows the build
+cannot overwrite a running `dtl-mcp.exe`, so stop the client first.
 
 ## Safety
 

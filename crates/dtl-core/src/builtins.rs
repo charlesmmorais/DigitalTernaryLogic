@@ -73,7 +73,7 @@ fn pin(name: &str, id: i32, count: TritCount) -> PinDescription {
         id,
         position: Vec2::default(),
         trit_count: count,
-        colour: PinColour::Red,
+        colour: PinColour::Ternary,
         value_display_mode: PinValueDisplayMode::Decimal,
     }
 }

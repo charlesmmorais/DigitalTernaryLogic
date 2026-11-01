@@ -28,6 +28,7 @@ fn to_c32(c: [f32; 3]) -> Color32 {
 
 fn low(c: PinColour) -> [f32; 3] {
     match c {
+        PinColour::Ternary => rgb(0.45, 0.13, 0.12),
         PinColour::Red => rgb(0.2, 0.1, 0.1),
         PinColour::Orange => rgb(0.28, 0.15, 0.01),
         PinColour::Yellow => rgb(0.26, 0.2, 0.07),
@@ -41,6 +42,7 @@ fn low(c: PinColour) -> [f32; 3] {
 
 fn high(c: PinColour) -> [f32; 3] {
     match c {
+        PinColour::Ternary => rgb(0.0, 0.61, 1.0),
         PinColour::Red => rgb(0.95, 0.3, 0.31),
         PinColour::Orange => rgb(0.92, 0.44, 0.12),
         PinColour::Yellow => rgb(0.98, 0.76, 0.26),
@@ -60,8 +62,18 @@ fn lerp(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
     ]
 }
 
-/// Colour of one trit: `-1` dark, `0` medium, `+1` bright, disconnected black.
+/// Colour of one trit. For `Ternary`: `+1` blue, `0` grey, `-1` red. For the
+/// other themes: `-1` dark, `0` medium, `+1` bright. Disconnected is black.
 pub fn trit(colour: PinColour, t: Option<Trit>) -> Color32 {
+    if colour == PinColour::Ternary {
+        // Same colours as LEDs and segments: +1 blue, 0 grey, -1 red.
+        return match t {
+            None => Color32::BLACK,
+            Some(Trit::Pos) => SEG_POS,
+            Some(Trit::Zero) => Color32::from_gray(105),
+            Some(Trit::Neg) => SEG_NEG,
+        };
+    }
     match t {
         None => Color32::BLACK,
         Some(Trit::Neg) => to_c32(low(colour)),

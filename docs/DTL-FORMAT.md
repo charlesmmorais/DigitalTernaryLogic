@@ -26,7 +26,8 @@ In a multi-trit value, trit 0 is the least significant:
 A pin with no driver is *disconnected*. Gates read a disconnected input as `0`.
 
 **Booleans.** Where a chip needs a yes/no signal (enable, write, reset, clock),
-`+1` means yes and anything else means no. Clocks and keys output `+1` / `-1`.
+`+1` means yes and anything else means no. Keys and buttons output `+1` /
+`-1`; `CLOCK` cycles `+1, 0, -1, 0`.
 By convention, logic built on top uses `+1` for true and `-1` for false.
 
 ## 2. The five gates
@@ -184,7 +185,7 @@ trit. Aliases in parentheses.
 | `1-6TRIT` | `"IN 5"` … `"IN 0"` | `OUT:6` | merge |
 | `3-6TRIT` | `"IN 1":3`, `"IN 0":3` | `OUT:6` | merge; first argument is the high half |
 | `7-SEGMENT` (`SEG7`) | `A` … `G` | — | each segment shows -1 (red), 0 (off), +1 (blue) |
-| `LED` | `IN` | — | |
+| `LED` | `IN` | — | +1 blue, 0 dark, -1 red |
 | `"DOT DISPLAY"` (`DOT_DISPLAY`) | `ADDRESS:6`, `"PIXEL IN"`, `RESET`, `WRITE`, `REFRESH`, `CLOCK` | `"PIXEL OUT"` | 27×27, pixel -1 black, 0 grey, +1 white |
 | `"RGB DISPLAY"` (`RGB_DISPLAY`) | `ADDRESS:6`, `RED:3`, `GREEN:3`, `BLUE:3`, `RESET`, `WRITE`, `REFRESH`, `CLOCK` | `"R OUT":3`, `"G OUT":3`, `"B OUT":3` | 27×27, 27 levels per channel |
 | `BUZZER` | `PITCH:6`, `VOLUME:3` | — | |
@@ -249,6 +250,7 @@ dtl table adder.dtl FULL_ADD      # every input combination and the outputs
 dtl import adder.dtl -p MyProject # save into the project
 dtl export FULL_ADD -p MyProject  # any project chip back to .dtl
 dtl new MyProject                 # create a project
+dtl organize -p MyProject         # group the bottom bar by .dtl file
 ```
 
 Errors look like `adder.dtl:12: error: width mismatch: …` and say how to fix
@@ -260,7 +262,14 @@ it within a second and adds the chips to the library and bottom bar. If the
 file has errors, a window lists them; fix the file and save again.
 
 A file is re-imported only when it changes, and re-importing replaces the
-chips it defines, including any layout changes made in the editor.
+chips it defines, including any layout changes made in the editor. Pins keep
+their ids when a chip is re-imported (they are matched by name), so chips
+that use it stay wired even if pins are added. A file with one chip appears in
+the bottom bar's CIRCUITS group; a file with several chips gets a group named
+after the file.
+
+In the app, new pins and wires use the Ternary colour: +1 blue, 0 grey,
+-1 red.
 
 ## 8. Rules for `verify_circuit`
 

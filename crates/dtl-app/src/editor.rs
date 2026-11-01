@@ -434,7 +434,7 @@ impl Editor {
             id,
             position: dv(pos),
             trit_count: width,
-            colour: PinColour::Red,
+            colour: PinColour::Ternary,
             value_display_mode: PinValueDisplayMode::Decimal,
         };
         if is_input {

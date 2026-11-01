@@ -39,8 +39,9 @@ Or copy `t27.dtl` into a project's `Circuits/` folder while the app is open.
 5. **EXAMINE** 0 again, then set `RUN` to +1. Results appear on `OUT`; the
    HALT LED lights at the end. With `RUN` off, **STEP** runs one instruction.
 
-LEDs show one trit each: blue +1, dark 0, red -1. The clock runs at the
-project's clock speed; set it in the top bar.
+LEDs show one trit each: blue +1, dark 0, red -1. Wires use the same scheme
+(+1 blue, 0 grey, -1 red). The clock runs at the project's clock speed; set
+it in the top bar.
 
 Countdown from 5 (OUT shows 5, 4, 3, 2, 1): deposit `140, 275, 0, -27, -27,
 324, 161, 301` from address 0.

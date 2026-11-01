@@ -759,7 +759,7 @@ fn draw_wires(
     let cam = &s.canvas.cam;
     for (i, (w, path)) in s.editor.chip.wires.iter().zip(paths).enumerate() {
         let src = pins.iter().find(|p| p.address == w.source_pin_address);
-        let (colour, width) = src.map_or((PinColour::Red, TritCount::T1), |p| (p.colour, p.width));
+        let (colour, width) = src.map_or((PinColour::Ternary, TritCount::T1), |p| (p.colour, p.width));
         let is_bus = s
             .editor
             .subchip(w.source_pin_address.owner)

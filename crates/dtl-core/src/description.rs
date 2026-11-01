@@ -87,8 +87,10 @@ impl From<TritCount> for u8 {
 /// Colour theme of a pin and its wires.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum PinColour {
-    /// Red (default).
+    /// The ternary scheme (default): `+1` blue, `0` grey, `-1` red.
     #[default]
+    Ternary,
+    /// Red.
     Red,
     /// Orange.
     Orange,
@@ -108,7 +110,8 @@ pub enum PinColour {
 
 impl PinColour {
     /// All colours in menu order.
-    pub const ALL: [PinColour; 8] = [
+    pub const ALL: [PinColour; 9] = [
+        PinColour::Ternary,
         PinColour::Red,
         PinColour::Orange,
         PinColour::Yellow,

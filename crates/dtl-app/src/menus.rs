@@ -1014,8 +1014,28 @@ fn set_data(s: &mut Session, id: i32, data: Vec<u32>) {
 }
 
 fn colour_button(ui: &mut Ui, c: PinColour) -> egui::Response {
-    let col = theme::trit(c, Some(dtl_core::Trit::Pos));
-    ui.add(egui::Button::new(RichText::new(format!("\u{25a0} {c:?}")).color(col)))
+    use dtl_core::Trit;
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let mut job = egui::text::LayoutJob::default();
+    let swatches: &[Trit] = if c == PinColour::Ternary {
+        // One swatch per value: +1, 0, -1.
+        &[Trit::Pos, Trit::Zero, Trit::Neg]
+    } else {
+        &[Trit::Pos]
+    };
+    for &t in swatches {
+        job.append(
+            "\u{25a0}",
+            0.0,
+            egui::TextFormat::simple(font.clone(), theme::trit(c, Some(t))),
+        );
+    }
+    job.append(
+        &format!(" {c:?}"),
+        0.0,
+        egui::TextFormat::simple(font, ui.visuals().text_color()),
+    );
+    ui.add(egui::Button::new(job))
 }
 
 fn dev_pin_menu(s: &mut Session, ui: &mut Ui, id: i32, target: &mut Option<Hit>) {

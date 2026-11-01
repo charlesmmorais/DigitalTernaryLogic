@@ -18,7 +18,19 @@ same way as in the original.
 
 Widths are 1, 3 and 6 trits (the counterparts of 1, 4 and 8 bits). `+1` plays
 the role of binary "high": enable, write, reset and clock inputs act on `+1`.
-Clocks and keys alternate between `+1` and `-1`.
+Keys and buttons give `+1` while held and `-1` otherwise. The CLOCK chip
+cycles `+1, 0, -1, 0`, two non-overlapping phases for registers.
+
+## Colours
+
+Pins and wires use the **Ternary** colour by default: **+1 blue, 0 grey,
+-1 red**, black when disconnected. LEDs, 7-segment displays, buttons and
+multi-trit pin values use the same blue and red.
+
+To give a signal its own colour, right-click a pin → Colour (or a chip →
+Output colour). The single-hue themes (Red, Orange, Yellow, Green, Blue,
+Violet, Pink, White) show -1 dark, 0 medium and +1 bright. Pins saved before
+the Ternary colour existed keep the colour they were saved with.
 
 ## Run
 
@@ -43,8 +55,22 @@ end
 ```
 
 Save `.dtl` files in a project's `Circuits/` folder (MENU → Open Circuits
-Folder) and the app imports them automatically. The `dtl` command-line tool
-checks files, prints truth tables and imports them without the app:
+Folder) and the app imports them automatically. A file with one chip goes to
+the CIRCUITS group of the bottom bar; a file with several chips gets a group
+named after the file.
+
+The `dtl` command-line tool works without the app:
+
+| Command | Does |
+| --- | --- |
+| `dtl check <file.dtl>` | validate files; print each chip's pins |
+| `dtl table <file.dtl> [CHIP]` | truth table |
+| `dtl verify <file.dtl> CHIP 'RULE'` | check a rule for every input combination |
+| `dtl chips -p <project>` | chips you can use, with their pins |
+| `dtl import <file.dtl> -p <project>` | save the chips into a project |
+| `dtl export CHIP -p <project>` | a project chip as `.dtl` text |
+| `dtl new <project>`, `dtl projects` | create and list projects |
+| `dtl organize -p <project>` | group the bottom bar by `.dtl` file |
 
 ```bash
 cargo run -p dtl-cli -- table examples/arithmetic.dtl FULL_ADD
@@ -86,6 +112,8 @@ claude mcp add digital-ternary-logic -- <path>/target/release/dtl-mcp --project 
 | Undo / redo | Ctrl+Z / Ctrl+Y |
 | Duplicate | Ctrl+D |
 | Rotate | R (clockwise), Shift+R (counter-clockwise): the selection, or the chip being placed |
+| Pin colour | right-click a pin → Colour; a chip's outputs: right-click it → Output colour |
+| Export a chip as text | MENU → Export Chip as .dtl |
 | Save chip | Ctrl+S |
 | Pan / zoom | middle or right drag / mouse wheel |
 | Menu | Esc or the MENU button |
@@ -100,7 +128,13 @@ claude mcp add digital-ternary-logic -- <path>/target/release/dtl-mcp --project 
 | `crates/dtl-mcp` | MCP server (FlyMCPRust) for AI models |
 
 Development self-check: `DTL_DEMO=1 DTL_SCREENSHOT=shot.bmp cargo run -p dtl-app`
-opens a sample circuit, saves a screenshot and exits.
+opens a sample circuit, saves a screenshot and exits. Other development
+variables: `DTL_OPEN=<project folder>` with `DTL_CHIP=<name>` opens a chip,
+`DTL_SEARCH=<text>` fills the bottom-bar search, `DTL_WINDOW=1280x800` sets
+the window size, and `DTL_DEMO_ROTATE` / `DTL_DEMO_PRESS` vary the demo.
+
+On Windows a running `.exe` cannot be overwritten: close the app (and restart
+the Claude app, which keeps `dtl-mcp` running) before `cargo build --release`.
 
 ## License
 

@@ -1167,7 +1167,7 @@ fn compile_chip(ast: &ChipAst, lib: &ChipLibrary) -> Result<ChipDescription, Vec
             id,
             position: Vec2::default(),
             trit_count: p.width,
-            colour: PinColour::Red,
+            colour: PinColour::Ternary,
             value_display_mode: PinValueDisplayMode::Decimal,
         };
         if p.is_input {
