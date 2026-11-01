@@ -500,6 +500,23 @@ fn on_press(
                     s.connect(src.address, dst.address, points, branch);
                     return;
                 }
+                // Say why the wire cannot end here, instead of ignoring the click.
+                if target.address != w.start.address {
+                    let why = if target.is_source == w.start.is_source {
+                        if target.is_source {
+                            "both pins are outputs; connect an output to an input".to_string()
+                        } else {
+                            "both pins are inputs; connect an output to an input".to_string()
+                        }
+                    } else {
+                        let (a, b) = (w.start.width.get(), target.width.get());
+                        format!(
+                            "{} has {a} trit(s) but {} has {b}: use an IN-{b} pin, or MERGE/SPLIT chips (e.g. 1-{b}TRIT)",
+                            w.start.name, target.name
+                        )
+                    };
+                    s.notify(format!("Cannot connect: {why}"));
+                }
                 s.canvas.mode = Mode::Wiring(w);
                 return;
             }
