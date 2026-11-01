@@ -963,18 +963,26 @@ pub fn draw_display(
                 let (Some(sd), Some(child)) = (lib.get(&sub.name), sim.child(chip, d.sub_chip_id)) else {
                     continue;
                 };
-                draw_display(
-                    p,
-                    cam,
-                    sim,
-                    child,
-                    sd,
-                    lib,
-                    centre + v(d.position) * scale,
-                    scale * d.scale,
-                    depth + 1,
-                    buttons,
-                );
+                let at = centre + v(d.position) * scale;
+                draw_display(p, cam, sim, child, sd, lib, at, scale * d.scale, depth + 1, buttons);
+                // Name each button or display on the face, so a panel can be read.
+                if !sub.label.is_empty()
+                    && let Some((w, h)) = dtl_core::builtins::display_size(sd, lib, 0)
+                {
+                    let (w, h) = (w * scale * d.scale, h * scale * d.scale);
+                    // Fit the label within the item's width (plus the gap).
+                    let chars = sub.label.chars().count().max(1) as f32;
+                    let size = (w * 0.32).min((w + 0.1) / (chars * 0.62)).clamp(0.05, 0.14);
+                    text(
+                        p,
+                        cam,
+                        at - vec2(0.0, h / 2.0 + 0.02),
+                        Align2::CENTER_TOP,
+                        &sub.label.to_uppercase(),
+                        size,
+                        Color32::from_gray(225),
+                    );
+                }
             }
         }
         ChipType::SevenSegmentDisplay => {
