@@ -108,6 +108,6 @@ pub fn text_on(bg: Color32) -> Color32 {
 /// Seven-segment colours: off, `+1` and `-1`.
 pub const SEG_OFF: Color32 = Color32::from_rgb(26, 23, 23);
 /// Segment showing `+1`.
-pub const SEG_POS: Color32 = Color32::from_rgb(255, 82, 71);
+pub const SEG_POS: Color32 = Color32::from_rgb(0, 156, 255);
 /// Segment showing `-1`.
-pub const SEG_NEG: Color32 = Color32::from_rgb(0, 156, 255);
+pub const SEG_NEG: Color32 = Color32::from_rgb(255, 82, 71);

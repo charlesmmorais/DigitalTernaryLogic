@@ -183,7 +183,7 @@ trit. Aliases in parentheses.
 | `1-3TRIT` | `"IN 2"`, `"IN 1"`, `"IN 0"` | `OUT:3` | merge; first argument is the top trit |
 | `1-6TRIT` | `"IN 5"` … `"IN 0"` | `OUT:6` | merge |
 | `3-6TRIT` | `"IN 1":3`, `"IN 0":3` | `OUT:6` | merge; first argument is the high half |
-| `7-SEGMENT` (`SEG7`) | `A` … `G` | — | each segment shows -1 (blue), 0 (off), +1 (red) |
+| `7-SEGMENT` (`SEG7`) | `A` … `G` | — | each segment shows -1 (red), 0 (off), +1 (blue) |
 | `LED` | `IN` | — | |
 | `"DOT DISPLAY"` (`DOT_DISPLAY`) | `ADDRESS:6`, `"PIXEL IN"`, `RESET`, `WRITE`, `REFRESH`, `CLOCK` | `"PIXEL OUT"` | 27×27, pixel -1 black, 0 grey, +1 white |
 | `"RGB DISPLAY"` (`RGB_DISPLAY`) | `ADDRESS:6`, `RED:3`, `GREEN:3`, `BLUE:3`, `RESET`, `WRITE`, `REFRESH`, `CLOCK` | `"R OUT":3`, `"G OUT":3`, `"B OUT":3` | 27×27, 27 levels per channel |
