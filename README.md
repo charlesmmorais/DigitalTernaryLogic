@@ -32,7 +32,19 @@ Output colour). The single-hue themes (Red, Orange, Yellow, Green, Blue,
 Violet, Pink, White) show -1 dark, 0 medium and +1 bright. Pins saved before
 the Ternary colour existed keep the colour they were saved with.
 
-## Run
+## Download
+
+Ready-made builds for Windows, Linux and macOS (Apple silicon) are on the
+[Releases](https://github.com/charlesmmorais/DigitalTernaryLogic/releases)
+page. Each archive holds the app (`digital-ternary-logic`), the command line
+(`dtl`), the MCP server (`dtl-mcp`), the docs and the examples. Unzip it and
+run `digital-ternary-logic`.
+
+The builds are not signed. On Windows, SmartScreen may warn on first start
+(More info → Run anyway). On macOS, clear the quarantine flag once:
+`xattr -dr com.apple.quarantine DigitalTernaryLogic-*`.
+
+## Run from source
 
 ```bash
 cargo run --release -p dtl-app
@@ -137,6 +149,23 @@ the window size, and `DTL_DEMO_ROTATE` / `DTL_DEMO_PRESS` vary the demo.
 
 On Windows a running `.exe` cannot be overwritten: close the app (and restart
 the Claude app, which keeps `dtl-mcp` running) before `cargo build --release`.
+
+## Making a release
+
+1. Set `version` in the workspace `Cargo.toml` (for example `0.2.0`), run
+   `cargo build` so `Cargo.lock` follows, and commit.
+2. Tag and push:
+
+   ```bash
+   git tag v0.2.0
+   git push origin main v0.2.0
+   ```
+
+The `Release` workflow (`.github/workflows/release.yml`) checks that the tag
+matches `Cargo.toml`, runs fmt, clippy and the tests, builds the three
+platforms and publishes the release with the archives, `SHA256SUMS.txt` and
+notes generated from the commits. To rebuild an existing tag, run the
+workflow by hand from the Actions tab.
 
 ## License
 

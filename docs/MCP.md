@@ -4,13 +4,17 @@
 simulate them and save them into a Digital Ternary Logic project. It speaks
 MCP over stdio and is built with [FlyMCPRust](https://crates.io/crates/flymcprust).
 
-## Build
+## Get the server
+
+Download a release archive from the
+[Releases](https://github.com/charlesmmorais/DigitalTernaryLogic/releases)
+page: `dtl-mcp` (`dtl-mcp.exe` on Windows) is inside. Or build it:
 
 ```bash
 cargo build --release -p dtl-mcp
 ```
 
-The binary is `target/release/dtl-mcp` (`dtl-mcp.exe` on Windows).
+The binary is then `target/release/dtl-mcp`.
 
 ## Connect a client
 
